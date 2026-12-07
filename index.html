@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mostrador · Gestión del local</title>
+<style>
+:root{font:15px system-ui,sans-serif;color:#202b28;background:#f5f7f5;--green:#14644d;--muted:#566660;--line:#dbe4df}
+*{box-sizing:border-box}body{margin:0}.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+aside{background:#112e27;color:#fff;padding:28px 16px}.brand{font-size:23px;font-weight:800;padding:0 10px}.brand small{display:block;font-size:12px;color:#b4cec2;font-weight:500;margin:4px 0 24px}
+nav{display:grid;gap:6px}button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:white;color:inherit;padding:9px 13px;font-weight:650}button:hover{filter:brightness(.95)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #65ad99;outline-offset:2px}
+nav button{background:none;border:0;text-align:left;color:#d6e8e0}nav button[aria-current=page]{background:#295347;color:white}.primary{background:var(--green);border-color:var(--green);color:white}.danger{color:#a62b35}.positive{color:#14644d}
+main{min-width:0;width:100%;max-width:1300px;margin:auto;padding:28px 34px 60px;align-self:start}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}.demo,.badge{display:inline-block;padding:5px 9px;border-radius:20px;background:#e1eee7;color:#235b49;font-weight:650;font-size:12px}
+.heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:27px 0 20px}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.045em}h2{font-size:19px}h3{font-size:16px}.sub{margin-top:6px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:13px;background:white;padding:18px;margin-bottom:15px}.grid .card{margin:0}.metric{font-size:28px;font-weight:780;letter-spacing:-.04em;margin:6px 0}.label{color:var(--muted);font-size:13px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.table{overflow:auto;margin-top:10px}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--muted)}td{font-size:14px}tr:last-child td{border-bottom:0}.cash-balance{white-space:nowrap;font-variant-numeric:tabular-nums}
+form{display:grid;gap:12px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}label{display:grid;gap:5px;font-size:13px;color:var(--muted);font-weight:650}input,select{width:100%;min-width:0;border:1px solid #bfcfc6;border-radius:8px;padding:9px;background:#fff;color:#202b28}.actions{display:flex;flex-wrap:wrap;gap:8px}.empty{padding:14px 0;color:var(--muted)}dialog{width:min(600px,calc(100% - 24px));border:1px solid var(--line);border-radius:14px;padding:22px;color:inherit}dialog::backdrop{background:#0c231bb3}dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.error{color:#a62b35}.notice{margin-bottom:14px}.line{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.line button{padding:3px 8px}
+@media(max-width:720px){.shell{grid-template-columns:minmax(0,1fr)}aside{padding:14px}.brand small{display:inline;margin-left:8px}nav{display:flex;overflow:auto;margin-top:9px}nav button{white-space:nowrap}main{padding:14px 13px 35px}.heading{align-items:start;flex-direction:column}.card{padding:13px}th,td{padding:9px 6px}}
+.card{box-shadow:0 2px 6px #1835290a}
+dialog{background:#fff;color:#202b28}
+th{background:#f1f6f2;color:#405650}
+tbody tr:hover{background:#f8faf8}
+.box-picker{display:inline-flex;flex-wrap:wrap;gap:5px;padding:5px;margin-bottom:16px;background:#e8efea;border:1px solid #dbe4df;border-radius:12px}
+.box-picker button{background:transparent;border-color:transparent;color:#42584e;padding:10px 16px}
+.box-picker button[aria-pressed=true]{background:white;border-color:#c7d9ce;color:#14563f;box-shadow:0 1px 3px #18352918}
+.cash-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;background:#eaf4ed;border-color:#d2e4d8;padding:22px}
+.cash-summary h2{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cash-summary .metric{color:#164e3a;font-size:clamp(30px,5vw,44px);line-height:1.12}
+.cash-summary .badge-closed{background:#f5ebd8;color:#6c4a14}
+.cash-summary .label{margin-top:8px}
+.cash-history{margin-top:18px}
+.assistant-result{padding:14px;margin-top:14px;border-radius:10px;background:#eff6f1}
+.assistant-result p+p,.assistant-result .actions{margin-top:8px}
+@media(max-width:720px){.box-picker{display:flex}.box-picker button{flex:1 0 42%}.cash-summary{padding:16px}.cash-summary .actions{width:100%}}
+/* Layout and point of sale */
+:root{--text:#192c25;--green:#175d47;--muted:#52675d;--line:#d9e5de;--surface:#fff;--canvas:#f3f7f4;--accent:#a4dbbf;background:var(--canvas);color:var(--text);font-family:"Inter",system-ui,sans-serif}
+body{line-height:1.5}.shell{grid-template-columns:232px minmax(0,1fr);min-height:100dvh}.shell.collapsed{grid-template-columns:76px minmax(0,1fr)}
+aside{position:sticky;top:0;height:100dvh;background:#112f26;padding:24px 14px;display:flex;flex-direction:column;gap:20px}
+.brand-row{display:flex;align-items:center;justify-content:space-between;gap:6px}.brand{display:flex;gap:10px;align-items:center;padding:0;font-size:19px;letter-spacing:-.04em}.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--accent);color:#153f31;font-weight:850;flex:none}.brand small{margin:0;font-size:11px;letter-spacing:0;color:#d0e5d8}
+#navToggle{background:#ffffff0e;color:#e0f1e6;border-color:#ffffff20;padding:6px 8px}.collapsed .brand-text,.collapsed .nav-label{display:none}.collapsed .brand-row{flex-direction:column;gap:10px}.collapsed nav button{justify-content:center}
+nav button{display:flex;align-items:center;gap:10px;min-height:42px;color:#d8e8df;font-size:14px;border:1px solid transparent}.nav-icon{display:inline-grid;place-items:center;font-size:17px;min-width:20px;font-weight:550}.nav-label{min-width:0}
+nav button[aria-current=page]{background:#285745;border-color:#3a6b57;color:#fff}nav button:hover{background:#244739}
+main{max-width:1510px;margin:0 auto;padding:25px 34px 70px}.top{padding-bottom:14px}.top select{min-width:142px}.top label{font-size:11px}.top #today::first-letter{text-transform:uppercase}.top select{padding:6px 8px}.heading{margin:25px 0 18px}h1{letter-spacing:-.055em;font-size:clamp(28px,4vw,40px);line-height:1.15}.sub{font-size:14px}
+.card{border-color:var(--line);border-radius:14px;padding:19px;box-shadow:0 3px 10px #19362a08}h2{letter-spacing:-.025em}.grid .card{padding:17px}.metric{font-variant-numeric:tabular-nums}.primary{background:#165c46;border-color:#165c46}.primary:disabled{opacity:.55;cursor:not-allowed}.badge-wholesale{color:#15523b;background:#e0f3e7}.toolbar{align-items:end}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,306px);gap:18px;align-items:start}.pos-main{min-width:0}.pos-entry,.pos-payment{position:sticky;top:12px;z-index:2}.pos-payment{background:#e9f4ed;border-color:#d0e4d7;z-index:1}
+.pos-entry form{margin-top:12px}.pos-entry form .error:empty{display:none}.pos-entry .fields{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.pos-entry .search-fields{grid-template-columns:1fr 1fr}.pos-entry .label{min-height:1.4em}.pos-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.pos-payment form{margin-top:12px}.pos-payment .metric{font-size:clamp(27px,3vw,38px);color:#164e3a}.pos-payment .actions button{width:100%}.receipt-summary{display:grid;gap:5px;font-variant-numeric:tabular-nums}.receipt-summary div{display:flex;justify-content:space-between;gap:8px}.receipt-summary .sum-total{font-weight:800;align-items:baseline;border-top:1px solid var(--line);padding-top:6px}.receipt-summary .sum-total strong{font-size:24px;white-space:nowrap}
+.ticket-area{min-width:0}.ticket-edit[hidden]{display:none}.ticket-edit input{min-width:60px;width:80px;padding:6px}.ticket-edit .row-control{display:flex;gap:5px;flex-wrap:wrap}.ticket-edit button{font-size:12px;padding:6px 8px}.ticket-edit .line-money{white-space:nowrap;font-weight:750}.ticket-edit .line-money small{display:block;color:var(--muted);font-weight:500}.ticket-edit .line-name{min-width:110px}.pos-meta{margin-top:10px}.pos-meta select{max-width:220px}.pos-payment #checkoutSummary>button{margin-top:6px}.ticket-filters{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:10px;margin-top:12px}
+.history-details{margin-top:12px}.history-details summary{cursor:pointer;font-weight:650;padding:8px 0}.data-notice{margin:12px 0;padding:10px 13px;background:#fff2d9;color:#634515;border:1px solid #ecdbb7;border-radius:9px}
+@media(max-width:1000px) and (min-width:721px){main{padding-inline:22px}.shell{grid-template-columns:185px minmax(0,1fr)}.pos{grid-template-columns:minmax(0,1fr) 230px}.pos-entry .search-fields{grid-template-columns:1fr}}
+@media(max-width:720px){
+.shell,.shell.collapsed{display:block}aside{position:static;height:auto;padding:12px 13px;gap:9px}.brand{font-size:17px}.brand small{display:none}.brand-mark{width:29px;height:29px}#navToggle{display:none}.collapsed .brand-text,.collapsed .nav-label{display:initial}.collapsed .brand-row{flex-direction:row}
+nav,.collapsed nav{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible}nav button,.collapsed nav button{justify-content:center;gap:4px;padding:6px 2px;min-height:39px;font-size:12px}.nav-icon{min-width:13px;font-size:13px}
+main{padding:12px 12px 55px}.top{gap:8px;padding-bottom:10px}.top select{min-width:117px}.heading{margin:17px 0 12px}.card{padding:13px}.pos{display:block}.pos-main{padding-bottom:0}.selling main{padding-bottom:190px}.pos-entry{position:static}.pos-entry .fields{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.pos-entry .search-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-entry input,.pos-entry select{min-height:42px}.pos-entry .search-fields input{font-size:14px}.pos-actions button{min-height:40px}.pos-payment{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;border-radius:16px 16px 0 0;margin:0;padding:9px 13px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -5px 24px #143f2922}.pos-payment h2{display:none}.pos-payment form{margin-top:7px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}.pos-payment form .error{grid-column:1/-1;margin:0}.pos-payment form .error:empty{display:none}.pos-payment form select,.pos-payment form button{min-height:42px}.pos-payment .receipt-summary{gap:1px}.pos-payment .receipt-summary .sum-total strong{font-size:21px}.pos-payment .sum-total{padding-top:4px}.pos-payment .label{font-size:12px}
+.selling .top{padding-bottom:5px}.selling .top label{display:flex;align-items:center;gap:6px}.selling .top select{min-width:104px}.selling .heading{flex-direction:row;align-items:center;margin:12px 0 9px}.selling .heading .sub{display:none}.selling .heading button{padding:6px 9px}.selling .pos-entry h2{display:none}.selling .pos-entry form{margin-top:0;gap:6px}.selling .pos-entry label{gap:3px}.selling .pos-meta{margin-top:6px}.selling .pos-entry input,.selling .pos-entry select{min-height:39px}
+.pos-payment #checkoutSummary>button{margin-top:3px;padding:4px 8px;font-size:12px}
+.ticket-edit .table{overflow:visible}.ticket-edit table,.ticket-edit tbody{display:block}.ticket-edit thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ticket-edit tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}.ticket-edit tr:last-child{border:0}.ticket-edit td{display:block;border:0;padding:0}.ticket-edit td:empty{display:none}.ticket-edit td:first-child{grid-column:1/-1}.ticket-edit td:last-child{grid-column:1/-1}.ticket-edit input,.ticket-edit button{min-height:36px}.ticket-filters{grid-template-columns:1fr 1fr}.ticket-filters label:first-child{grid-column:1/-1}
+}
+</style>
+</head>
+<body><div class="shell" id="appShell"><aside><div class="brand-row"><div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-text">Mostrador<small>Gestión del local</small></span></div><button id="navToggle" type="button" aria-label="Plegar menú" aria-expanded="true" aria-controls="nav" data-action="toggleNav">‹</button></div><nav id="nav" aria-label="Secciones"></nav></aside><main><div class="top"><span id="today"></span><label>Perfil de demostración<select id="profile"><option value="admin">Administradora</option><option value="seller">Vendedor</option></select></label></div><p id="tabWarning" class="data-notice" role="status" hidden>Otra pestaña modificó los datos. Revisá esa pestaña antes de seguir cargando operaciones acá.</p><div id="content"></div></main></div><dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<script>
+"use strict";
+const storageKey = "mostrador-demo-v1";
+const seed = {
+  products: [
+    {id:"p1",category:"bebidas",name:"Gaseosa cola Florero 3 L",code:"779000001",stock:36,retail:280000,wholesale:240000,pack:6},
+    {id:"p2",category:"pastas",name:"Fideos tirabuzón 500 g",code:"779000002",stock:24,retail:180000,wholesale:150000,pack:12},
+    {id:"p3",name:"Salsa de tomate 340 g",code:"779000003",stock:5,retail:125000,wholesale:100000,pack:12},
+    {id:"p4",category:"lacteos",name:"Queso cremoso",code:"779000004",stock:8,retail:1400000,wholesale:1250000,pack:4,measure:"kg"},
+    {id:"p5",category:"golosinas",name:"Alfajor de chocolate 55 g",code:"779000005",stock:48,retail:160000,wholesale:135000,pack:12},
+    {id:"p6",category:"panaderia",name:"Pan lactal blanco 550 g",code:"779000006",stock:18,retail:320000,wholesale:280000,pack:6},
+    {id:"p7",category:"fiambres",name:"Jamón cocido",code:"779000007",stock:7.5,retail:1680000,wholesale:1510000,pack:3,measure:"kg"}
+  ],
+  combos: [{id:"c1",name:"Combo pasta",retail:420000,wholesale:380000,parts:[{id:"p2",qty:2},{id:"p3",qty:1}]}],
+  suppliers:[{id:"s1",name:"Distribuidora del Sur",contact:""},{id:"s2",name:"Almacén Mayorista",contact:""}],
+  session:null, sales:[], purchases:[], ledger:[{date:new Date().toISOString(),box:"central",label:"Saldo inicial de demostración",amount:15000000}],
+  accounts:[], closes:[], inventory:[]
+};
+let state = JSON.parse(localStorage.getItem(storageKey) || "null") || structuredClone(seed);
+let role = "admin";
+let selectedBox = "local";
+let stockSearch = "", stockCategory = "all";
+let assistantDraft = null;
+let page = "Inicio", cart = [], priceList = "retail", ticketWarning = "";
+let checkoutMethod = "Efectivo", cartInput = "barcode", ticketDiscount = null;
+let ticketFilters = {query:"",date:"",status:""};
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = cents => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:2}).format(cents / 100);
+const stamp = date => new Date(date).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"});
+const now = () => new Date().toISOString();
+const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+const cash = value => Math.round(Number(value) * 100);
+const categories = new Map([
+  ["bebidas","Bebidas"],["pastas","Pastas"],["lacteos","Lácteos"],
+  ["golosinas","Golosinas"],["panaderia","Panadería"],["fiambres","Fiambres"]
+]);
+const measures = {unit:"u.",kg:"kg",l:"l",m:"m",box:"caja",bulk:"bulto"};
+const measure = p => p?.measure || "unit";
+const roundQty = qty => Math.round(qty * 1000) / 1000;
+const qtyText = (qty, key="unit") => `${new Intl.NumberFormat("es-AR",{maximumFractionDigits:3}).format(qty)} ${(key==="box"||key==="bulk") && qty!==1 ? measures[key]+"s" : measures[key]}`;
+const lineTotal = line => line.amount ?? Math.round(line.qty * line.unit);
+const quantity = (value,key="unit",minimum=0) => {
+  const qty=Number(value);
+  if(value==="" || !Number.isFinite(qty) || qty<minimum || (key==="unit" ? !Number.isInteger(qty) : roundQty(qty)!==qty))
+    throw Error(key==="unit"?"Ingresá una cantidad entera válida.":"Ingresá una cantidad válida de hasta tres decimales.");
+  return qty;
+};
+const admin = () => role==="admin";
+const getProduct = id => state.products.find(p => p.id === id);
+const total = rows => rows.reduce((sum,row) => sum + row.amount,0);
+const central = () => total(state.ledger.filter(row => row.box === "central"));
+const local = () => state.session ? total(state.ledger.filter(row => row.box === "local" && row.session === state.session.id)) : 0;
+const debt = id => total(state.accounts.filter(row => row.supplier === id));
+const digitalMethods = {transfer:"Transferencia",qr:"QR"};
+const boxName = box => digitalMethods[box] || (box === "central" ? "Caja Central" : "Caja Local");
+const boxViews = ["local","central",...Object.keys(digitalMethods)];
+const packageName = presentation => presentation==="bulk"?"Bulto":"Caja";
+const pages = ["Inicio","Ventas","Cajas","Stock","Compras","Proveedores","Asistente"];
+const paymentMethods = ["Efectivo","Transferencia","QR"];
+const input = (label,name,opts="required") => `<label>${label}<input name="${name}" ${opts}></label>`;
+const number = (label,name,min=0,step="0.01",value="") => input(label,name,`type="number" min="${min}" step="${step}" value="${value}" required`);
+const select = (label,name,options) => `<label>${label}<select name="${name}" required>${options}</select></label>`;
+const option = (value,label,selected=false) => `<option value="${esc(value)}"${selected?" selected":""}>${esc(label)}</option>`;
+const categoryOptions = selected => option("","Sin categoría",selected==="")+
+  [...categories].map(([key,label])=>option(key,label,key===selected)).join("");
+const products = () => state.products.map(p => option(p.id,`${p.name} · ${measures[measure(p)]}`)).join("");
+const providers = () => state.suppliers.map(p => option(p.id,p.name)).join("");
+const button = (label,action,id="",primary=false) => `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${primary ? "primary" : ""}">${label}</button>`;
+const submit = label => `<button class="primary" type="submit">${label}</button>`;
+const card = (name,body) => `<section class="card"><h2>${name}</h2>${body}</section>`;
+const metric = (name,value,detail) => `<section class="card"><div class="label">${name}</div><div class="metric">${value}</div><div class="label">${detail}</div></section>`;
+const table = (cols,rows,empty="Todavía no hay movimientos.") => rows.length ? `<div class="table"><table><thead><tr>${cols.map(x=>`<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
+const balance = value => value < 0 ? `<span class="positive">${money(-value)} a favor</span>` : value ? `${money(value)} por pagar` : "Al día";
+const signed = value => `<span class="${value < 0 ? "danger" : "positive"}">${value > 0 ? "+" : ""}${money(value)}</span>`;
+function save(){ localStorage.setItem(storageKey,JSON.stringify(state)); render(); }
+function movement(box,label,amount,ref="",session=state.session?.id){
+  state.ledger.push({date:now(),box,label,amount,ref,session});
+}
+function stockChange(id,qty,label,ref){
+  getProduct(id).stock = roundQty(getProduct(id).stock + qty);
+  state.inventory.push({id,qty,label,ref,date:now()});
+}
+function heading(title,description,actions=""){
+  return `<div class="heading"><div><h1>${title}</h1><p class="sub">${description}</p></div><div class="actions">${actions}</div></div>`;
+}
+const navIcons={Inicio:"⌂",Ventas:"▤",Cajas:"▣",Stock:"◇",Compras:"⇥",Proveedores:"◎",Asistente:"✦"};
+function render(){
+  document.body.classList.toggle("selling",page==="Ventas"&&Boolean(state.session));
+  $("nav").innerHTML = pages.filter(name=>admin()||["Inicio","Ventas","Cajas","Compras"].includes(name)).map(name => `<button data-action="nav" data-id="${name}" aria-label="${name}" ${page===name?'aria-current="page"':""}><span class="nav-icon" aria-hidden="true">${navIcons[name]}</span><span class="nav-label">${name}</span></button>`).join("");
+  $("content").innerHTML = ({Inicio:home,Ventas:sales,Cajas:boxes,Stock:stock,Compras:purchases,Proveedores:suppliers,Asistente:assistant})[page]();
+  updateSaleItem();
+  updateCart();
+}
+function home(){
+  if(!admin()) return heading("Operaciones del local","")+
+    card("Acciones del vendedor",`<p class="label">${state.session?`Caja Local abierta · ${money(local())} de efectivo esperado`:"Caja Local cerrada"}</p><div class="toolbar">${button("Nueva venta","nav","Ventas",true)}${button(state.session?"Cerrar caja":"Abrir caja",state.session?"close":"open")}${state.session?button("Ingreso o egreso","expense","local")+button("Pago a proveedor","sellerPay"):""}${button("Cargar compra","purchase")}${button("Consultar tickets","openHistory")}</div>`);
+  const date = new Date().toLocaleDateString("es-AR");
+  const today = state.sales.filter(s=>!s.void && new Date(s.date).toLocaleDateString("es-AR")===date);
+  const low = state.products.filter(p=>p.stock<=5);
+  return heading("Resumen del local","Ventas, efectivo y reposición en un solo lugar.",button("Nueva venta","nav","Ventas",true)) +
+    `<div class="grid">${metric("Ventas de hoy",money(total(today)),today.length===1?"1 venta registrada":`${today.length} ventas registradas`)}
+    ${metric("Caja Local",state.session ? money(local()) : "Cerrada",state.session ? "Efectivo esperado" : "Lista para abrir")}
+    ${metric("Caja Central",money(central()),"Efectivo disponible")}
+    ${metric("Stock bajo",low.length,"Productos con 5 unidades o menos")}</div>` +
+    card("Operaciones frecuentes",`<div class="toolbar">${button(state.session?"Cerrar caja":"Abrir caja",state.session?"close":"open")}${button("Cargar compra","purchase")}${button("Pago a proveedor","expense","central")}${button("Ver inventario","nav","Stock")}</div>`) +
+    card("Para reponer",table(["Producto","Disponible"],low.map(p=>[esc(p.name),qtyText(p.stock,measure(p))]),"Todos los productos tienen más de 5 unidades."));
+}
+function boxes(){
+  const box=admin()?selectedBox:"local";
+  const picker=admin()?`<div class="box-picker" role="group" aria-label="Elegir caja o medio de pago">${boxViews.map(id=>
+    `<button type="button" data-action="selectBox" data-id="${id}" aria-pressed="${box===id}">${boxName(id)}</button>`).join("")}</div>`:"";
+  const title=heading("Cajas",admin()?"Consultá el efectivo y los cobros por medio de pago.":"Consultá el saldo y registrá movimientos.");
+  if(digitalMethods[box]) return title+picker+digitalPayments(digitalMethods[box]);
+  const isLocal=box==="local";
+  const open=Boolean(state.session);
+  const badge=isLocal?`<span class="badge ${open?"":"badge-closed"}">${open?"Abierta":"Cerrada"}</span>`:"";
+  const name=boxName(box);
+  const details=isLocal?(open?`Efectivo esperado · Cambio inicial ${money(state.session.change)}`:"Abrí la caja para empezar a vender."):"Efectivo disponible";
+  const movements=button("Ingreso o egreso","expense",box,!isLocal);
+  const controls=isLocal?(open?movements+button("Cerrar caja","close","",true):button("Abrir caja","open","",true)):movements;
+  const history=card("Movimientos de caja",table(["Fecha","Concepto","Importe","Saldo después"],cashMovementRows(box)))+
+    (admin()&&isLocal?card("Historial de cierres",table(["Fecha","Esperado","Contado","Diferencia",""],state.closes.slice().reverse().map(c=>[
+      stamp(c.date),money(c.expected),money(c.counted),c.diff?signed(c.diff):"Cuadrada",button("Ver cierre","closed",c.id)
+    ]),"Todavía no hay cierres.")):"");
+  return title+picker+
+    `<section class="card cash-summary" aria-label="${name}"><div><h2>${name} ${badge}</h2>
+      ${!isLocal||open?`<p class="metric">${money(isLocal?local():central())}</p>`:""}<p class="label">${details}</p></div>
+      <div class="actions">${controls}</div></section><div class="cash-history">${history}</div>`;
+}
+function refundDate(sale){
+  if(sale.void?.refund!=="Confirmada")return null;
+  return sale.void.refundConfirmedAt || sale.void.date;
+}
+function digitalTotals(sales,cutoff=null){
+  const totals={sales:0,charges:0,confirmed:0,pending:0,net:0};
+  for(const sale of sales){
+    if(cutoff&&sale.date>cutoff)continue;
+    totals.charges+=sale.amount;
+    if(!sale.void||(cutoff&&sale.void.date>cutoff)){
+      totals.sales+=sale.amount;
+      continue;
+    }
+    const confirmedAt=refundDate(sale);
+    if(confirmedAt&&(!cutoff||confirmedAt<=cutoff))totals.confirmed+=sale.amount;
+    else totals.pending+=sale.amount;
+  }
+  totals.net=totals.charges-totals.confirmed;
+  return totals;
+}
+function digitalTotalsTable(totals){
+  const labels={sales:"Ventas vigentes",charges:"Cobros registrados",confirmed:"Devoluciones confirmadas",pending:"Devoluciones pendientes",net:"Total neto registrado"};
+  const rows=Object.entries(labels).map(([key,label])=>[label,money(totals[key])]);
+  return table(["Concepto","Importe"],rows);
+}
+function digitalPayments(method){
+  const sales=state.sales.filter(sale=>sale.method===method);
+  const totals=digitalTotals(sales);
+  const movements=sales.flatMap(sale=>{
+    const charge={id:sale.id,date:sale.date,label:"Cobro de venta",amount:sale.amount,applied:true};
+    if(!sale.void)return [charge];
+    const confirmedAt=refundDate(sale);
+    const queued=!confirmedAt||Boolean(sale.void.refundConfirmedAt);
+    const refund={id:sale.id,date:sale.void.date,label:confirmedAt?"Solicitud de devolución":"Devolución pendiente",amount:-sale.amount,applied:false};
+    const confirmed={id:sale.id,date:confirmedAt,label:"Devolución confirmada",amount:-sale.amount,applied:true};
+    return [charge,...(queued?[refund]:[]),...(confirmedAt?[confirmed]:[])];
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+  let running=0;
+  const rows=movements.map(movement=>{
+    if(movement.applied) running+=movement.amount;
+    return [stamp(movement.date),movement.label,movement.applied?signed(movement.amount):money(-movement.amount),
+      `<strong class="cash-balance">${money(running)}</strong>`,button("Ticket","ticket",movement.id)+
+      (movement.label==="Devolución pendiente"?button("Confirmar devolución","refundDigital",movement.id):"")];
+  }).reverse();
+  return `<section class="card cash-summary"><div><h2>${method}</h2><p class="metric">${money(totals.net)}</p>
+    <p class="label">Total neto de cobros registrados en Mostrador</p></div></section>`+
+    card("Resumen de cobros",digitalTotalsTable(totals))+
+    card(`Movimientos de ${method}`,table(["Fecha","Concepto","Importe","Total después",""],rows,"Todavía no hay cobros por este medio."));
+}
+function cashMovementRows(box){
+  const balances = new Map();
+  return state.ledger.filter(movement=>movement.box===box).map(movement=>{
+    const account = box==="local" ? movement.session : "central";
+    const balance = (balances.get(account) ?? 0) + movement.amount;
+    balances.set(account,balance);
+    return [stamp(movement.date),esc(movement.label),signed(movement.amount),`<strong class="cash-balance">${money(balance)}</strong>`];
+  }).reverse();
+}
+function stock(){
+  return heading("Stock","Depósito Central",button("Nuevo producto","product","",true)+button("Crear combo","combo"))+
+    card("Productos",`<div class="toolbar">
+      ${input("Buscar por nombre o código","stockSearch",`id="stockSearch" type="search" placeholder="Ej. gaseosa" value="${esc(stockSearch)}"`)}
+      <label>Categoría<select id="stockCategory">${option("all","Todas las categorías",stockCategory==="all")}${categoryOptions(stockCategory)}</select></label>
+    </div><div id="stockRows">${stockRows()}</div>`)+
+    card("Combos",table(["Combo","Componentes","Disponibles","Minorista","Mayorista"],state.combos.map(c=>[
+      esc(c.name), c.parts.map(part=>`${qtyText(part.qty,measure(getProduct(part.id)))} · ${esc(getProduct(part.id).name)}`).join("<br>"),
+      Math.max(0,Math.min(...c.parts.map(part=>Math.floor(Math.round(getProduct(part.id).stock*1000)/Math.round(part.qty*1000))))),money(c.retail),money(c.wholesale)
+    ])));
+}
+function stockRows(){
+  const term=searchText(stockSearch);
+  const matching=state.products.filter(p=>(stockCategory==="all"||(p.category??"")===stockCategory)
+    && [p.name,p.code].some(value=>searchText(value??"").includes(term)));
+  return table(["Producto","Categoría","Mayorista desde","Disponible","Minorista","Mayorista",""],matching.map(p=>[
+    `<strong>${esc(p.name)}</strong><br><span class="label">${esc(p.code)}</span>`,categories.get(p.category)||"Sin categoría",p.wholesaleFrom?qtyText(p.wholesaleFrom,measure(p)):"—",`<span class="${p.stock<0?"danger":""}">${qtyText(p.stock,measure(p))}</span>`,`${money(p.retail)} / ${measures[measure(p)]}`,`${money(p.wholesale)} / ${measures[measure(p)]}`,button("Editar","product",p.id)+button("Movimientos","inventory",p.id)
+  ]),"No se encontraron productos.");
+}
+function saleOptions(query=""){
+  const term=searchText(query);
+  const options=[...state.products,...state.combos].filter(item=>searchText(item.name).includes(term))
+    .map(item=>option(item.id,`${item.name} · ${item.parts?"Combo":measures[measure(item)]}`)).join("");
+  return options||option("","Sin coincidencias");
+}
+function sales(){
+  const pos=state.session?`<div class="pos">
+    <div class="pos-main">
+      <section class="card pos-entry"><h2>Agregar productos</h2>
+      <form id="addItem">
+        <div class="fields search-fields">${input("Buscar por nombre","saleSearch",'type="search" placeholder="Ej. queso" autocomplete="off"')}${input("Código de barras","barcode",'placeholder="Escaneá o escribí" autocomplete="off"')}</div>
+        <div class="fields">${select("Producto o combo","item",saleOptions())}
+          <div id="salePackField">${select("Presentación","pack",option("unit","Unidad"))}</div>
+          <label><span id="saleQtyLabel">Cantidad</span><input type="number" name="qty" value="1" min="1" step="1" required aria-describedby="saleItemSummary"></label>
+          <div id="saleMeasureField" hidden><label><span id="saleMeasureLabel">Cantidad UM</span><input id="saleMeasureQty" name="measuredQty" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" placeholder="Ej. 0,5" required disabled aria-describedby="saleItemSummary"></label></div>
+        </div>
+        <p id="saleItemSummary" class="label" aria-live="polite"></p><div class="pos-actions">${submit("Agregar al ticket")}</div>
+        <p class="error" role="alert"></p>
+      </form>
+      <details class="pos-meta"><summary>Lista de precios</summary>${select("Lista para productos sin mínimo automático","priceList",option("retail","Minorista",priceList==="retail")+option("wholesale","Mayorista",priceList==="wholesale"))}</details>
+      </section>
+      <section class="card ticket-area"><h2>Ticket en curso</h2><div id="cartRows" class="ticket-edit"></div><p id="cartIssue" class="error" role="status"></p></section>
+    </div>
+    <section class="card pos-payment" aria-label="Cobro"><h2>Cobro</h2>
+      <div id="checkoutSummary" aria-live="polite"></div>
+      <form id="checkout">${select("Medio de pago","method",paymentMethods.map(method=>option(method,method,checkoutMethod===method)).join(""))}
+        <div class="actions">${submit("Confirmar venta")}</div><p class="error" role="alert"></p>
+      </form>
+    </section>
+  </div>`:card("Nueva venta",`<p class="empty">Abrí la Caja Local para empezar a vender.</p>${button("Abrir caja","open","",true)}`);
+  return heading("Ventas","Buscá o escaneá un producto para empezar.",button("Ver historial","openHistory"))+pos+
+    `<details id="salesHistory" class="card history-details" ${state.sales.length?"open":""}><summary>${admin()?"Historial de ventas":"Tickets y anulaciones"}</summary>
+      <div class="ticket-filters">
+        ${input("Buscar ticket, producto o importe","ticketQuery",`id="ticketQuery" type="search" value="${esc(ticketFilters.query)}"`)}
+        ${input("Fecha","ticketDate",`id="ticketDate" type="date" value="${esc(ticketFilters.date)}"`)}
+        <label>Estado<select id="ticketStatus">${option("","Todos",!ticketFilters.status)}${option("valid","Confirmadas",ticketFilters.status==="valid")}${option("void","Anuladas",ticketFilters.status==="void")}</select></label>
+      </div>
+      <div id="ticketRows">${ticketHistory()}</div>${admin()?`<details class="history-details"><summary>Registro de descuentos</summary>${discountHistory()}</details>`:""}
+    </details>`;
+}
+const ticketNumber=sale=>sale.id.slice(0,8).toUpperCase();
+function ticketHistory(){
+  const query=searchText(ticketFilters.query);
+  const rows=state.sales.filter(sale=>
+    (!ticketFilters.date||new Date(sale.date).toLocaleDateString("en-CA")===ticketFilters.date)&&
+    (!ticketFilters.status||(ticketFilters.status==="void")===Boolean(sale.void))&&
+    (!query||[sale.id,money(sale.amount),String(sale.amount/100),...sale.lines.map(line=>line.name)].some(value=>searchText(value).includes(query)))
+  ).reverse().map(sale=>[
+    ticketNumber(sale),stamp(sale.date),sale.method,money(sale.amount),sale.void?"Anulada":"Confirmada",
+    button("Ticket","ticket",sale.id)+(!sale.void?button("Anular","void",sale.id):"")
+  ]);
+  return table(["Ticket","Fecha","Medio de pago","Total","Estado",""],rows,"No hay tickets para esta búsqueda.");
+}
+function isMeasuredLine(line){
+  return ["kg","l","m"].includes(line.measure);
+}
+function editQuantityField(line,index,key,label){
+  const measured=isMeasuredLine(line);
+  const value=line[key]??1;
+  return `<label>${label}<input type="text" inputmode="${measured?"decimal":"numeric"}" data-cart-index="${index}" data-cart-key="${key}" value="${String(value).replace(".",",")}" aria-label="${label} de ${esc(line.name)}"></label>`;
+}
+function cartRows(lines){
+  const rows=lines.map((line,i)=>{
+    const measured=isMeasuredLine(line);
+    const countLabel=measured?"Piezas":line.measure==="box"?"Cajas":line.measure==="bulk"?"Bultos":"Cantidad";
+    return `<tr role="row"><td role="cell" class="line-name"><strong>${esc(line.name)}</strong><br><span class="label" data-cart-price="${i}"></span></td>
+      <td role="cell">${editQuantityField(line,i,measured?"pieces":"qty",countLabel)}</td>
+      <td role="cell">${measured?editQuantityField(line,i,"qty",measures[line.measure]+" en total"):""}</td>
+      <td role="cell" class="line-money" data-cart-amount="${i}"></td>
+      <td role="cell"><div class="row-control">${button("Descuento","lineDiscount",i)}${button("Quitar","remove",i)}</div></td></tr>`;
+  }).join("");
+  return rows?`<div class="table"><table role="table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Medida</th><th>Subtotal</th><th>Acciones</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Agregá un producto para armar el ticket.</p>';
+}
+function summaryMarkup(summary){
+  return `<div class="receipt-summary"><div class="label"><span>Subtotal</span><span>${money(summary.subtotal)}</span></div>
+    <div class="label"><span>Descuento</span><span>${summary.discount?money(-summary.discount):money(0)}</span></div>
+    <div class="sum-total"><span>Total</span><strong>${money(summary.amount)}</strong></div></div>`;
+}
+function updateCart(rebuild=true){
+  if(!$("cartRows")) return;
+  const summary=saleAmounts();
+  if(rebuild) $("cartRows").innerHTML=cartRows(summary.lines);
+  summary.lines.forEach((line,index)=>{
+    const price=document.querySelector(`[data-cart-price="${index}"]`);
+    const label=line.priceTier==="wholesale"?"Mayorista":"Minorista";
+    price.innerHTML=`${money(line.unit)} / ${measures[line.measure || "unit"]} · <span class="${label==="Mayorista"?"badge badge-wholesale":""}">${label}</span>`;
+    document.querySelector(`[data-cart-amount="${index}"]`).innerHTML=`${money(line.net)}${line.lineDiscount?`<small>${money(-line.lineDiscount)} descuento</small>`:""}`;
+  });
+  $("checkoutSummary").innerHTML=summaryMarkup(summary)+(cart.length?button(ticketDiscount?"Editar descuento del ticket":"Descuento del ticket","ticketDiscount"):"");
+  $("cartIssue").textContent=summary.error||"";
+  $("checkout").querySelector('button[type="submit"]').disabled=!cart.length||Boolean(summary.error);
+}
+function focusSaleInput(){
+  $("addItem")?.elements[cartInput]?.focus();
+}
+function resetCart(){
+  cart=[];
+  ticketDiscount=null;
+  checkoutMethod="Efectivo";
+}
+function priceTier(product,totalQty,fallback){
+  if(!product.wholesaleFrom) return fallback;
+  return roundQty(totalQty)>=product.wholesaleFrom?"wholesale":"retail";
+}
+function pricedCart(){
+  const quantities=new Map();
+  for(const line of cart){
+    if(line.productId) quantities.set(line.productId,(quantities.get(line.productId)??0)+line.qty*line.factor);
+  }
+  return cart.map(line=>{
+    const product=getProduct(line.productId);
+    if(!product?.wholesaleFrom) return {...line,amount:Math.round(line.unit*line.qty)};
+    const tier=priceTier(product,quantities.get(product.id),line.priceTier);
+    const unit=Math.round(product[tier]*line.factor);
+    return {...line,priceTier:tier,unit,amount:Math.round(unit*line.qty)};
+  });
+}
+// The demo actor key can be replaced with the authenticated employee ID later.
+function saleActor(){
+  return admin()?{id:"demo-admin",label:"Administradora (demo)"}:{id:"demo-seller",label:"Vendedor (demo)"};
+}
+function discountValue(spec,base){
+  if(!spec) return 0;
+  if(spec.mode==="percent")return Math.round(base*spec.value/10000);
+  return spec.value;
+}
+function saleAmounts(){
+  let error="";
+  const chargedLines=pricedCart().map(line=>{
+    const gross=lineTotal(line);
+    const requested=discountValue(line.discount,gross);
+    if(requested>gross)error=`Revisá el descuento de ${line.name}. Supera el subtotal del producto.`;
+    const lineDiscount=requested>gross?0:requested;
+    return {...line,lineDiscount,net:gross-lineDiscount,chargedAmount:gross-lineDiscount};
+  });
+  const subtotal=chargedLines.reduce((sum,line)=>sum+lineTotal(line),0);
+  const intermediate=chargedLines.reduce((sum,line)=>sum+line.net,0);
+  const requested=discountValue(ticketDiscount,intermediate);
+  if(requested>intermediate)error="Revisá el descuento del ticket. Supera el subtotal después de los descuentos por producto.";
+  const applied=requested>intermediate?0:requested;
+  const discount=subtotal-intermediate+applied;
+  const limits=state.discountLimits?.[saleActor().id];
+  if((limits?.maxAmount!=null&&discount>limits.maxAmount)||
+     (limits?.maxPercent!=null&&discount>Math.round(subtotal*limits.maxPercent/100))){
+    error="El descuento supera el límite configurado para este empleado.";
+  }
+  // Allocate the ticket discount to lines in exact cents for future partial returns.
+  if(!Number.isSafeInteger(subtotal)||!Number.isSafeInteger(intermediate))error="Revisá los importes de la venta.";
+  if(!error&&applied&&intermediate>0){
+    let running=0, allocated=0;
+    for(const line of chargedLines){
+      running+=line.net;
+      const share=Number(BigInt(applied)*BigInt(running)/BigInt(intermediate));
+      line.chargedAmount-=share-allocated;
+      allocated=share;
+    }
+  }
+  return {lines:chargedLines,subtotal,discount,ticketDiscountAmount:applied,amount:subtotal-discount,error};
+}
+function discountForm(index=null){
+  const line=index===null?null:cart[index];
+  if(index!==null&&!line)return;
+  const spec=line?line.discount:ticketDiscount;
+  const summary=saleAmounts();
+  const base=line?lineTotal(summary.lines[index]):summary.lines.reduce((sum,item)=>sum+item.net,0);
+  dialog(line?"Descuento del producto":"Descuento del ticket",
+    `<p>${line?esc(line.name)+" · ":""}Importe sobre el que se calcula: <strong>${money(base)}</strong></p>`+
+    select("Tipo de descuento","mode",option("percent","Porcentaje",spec?.mode!=="fixed")+option("fixed","Importe en pesos",spec?.mode==="fixed"))+
+    input("Valor del descuento","value",`inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value="${spec?spec.value/100:""}" required`)+
+    `<div class="actions">${submit("Aplicar descuento")}${spec?button("Quitar descuento","removeDiscount",index??"ticket"):""}</div>`,data=>{
+      const value=cash(decimalMeasure(data.value));
+      if(!Number.isSafeInteger(value)||value<=0)throw Error("Ingresá un descuento mayor a cero.");
+      if(data.mode==="percent"&&value>10000)throw Error("El porcentaje no puede superar el 100 %.");
+      const proposal={mode:data.mode,value};
+      if(discountValue(proposal,base)>base)throw Error("El descuento no puede superar el importe a descontar.");
+      if(line)line.discount=proposal;
+      else ticketDiscount=proposal;
+      $("modal").close();
+      updateCart();
+    });
+}
+function discountHistory(){
+  const rows=state.sales.slice().reverse().flatMap(sale=>(sale.discounts||[]).map(discount=>[
+    stamp(discount.date),ticketNumber(sale),esc(discount.actor.label),esc(discount.product||"Total del ticket"),
+    money(discount.amount),sale.void?"Venta anulada":"Venta confirmada",button("Ticket","ticket",sale.id)
+  ]));
+  return table(["Fecha","Ticket","Responsable","Aplicado a","Descuento","Estado",""],rows,"Todavía no hay descuentos registrados.");
+}
+const saleColumns=["Producto","Cantidad","Bultos","Cantidad UM","Precio unitario","Subtotal"];
+const decimalMeasure = value => value.replace(",",".");
+function saleLineCells(line){
+  const key=line.measure || "unit";
+  const packaged=key==="box" || key==="bulk";
+  const measured=key!=="unit" && !packaged;
+  return [
+    esc(line.name),
+    measured ? (line.pieces==null?"—":new Intl.NumberFormat("es-AR",{maximumFractionDigits:3}).format(line.pieces)) : key==="unit" ? line.qty : "—",
+    packaged ? qtyText(line.qty,key) : "—",
+    measured ? qtyText(line.qty,key) : "—",
+    `${money(line.unit)} / ${measures[key]}${line.priceTier?`<br><span class="label">${line.priceTier==="wholesale"?"Mayorista":"Minorista"}</span>`:""}`,
+    money(lineTotal(line))
+  ];
+}
+function saleItem(id,barcode){
+  const code=barcode.trim();
+  if(code) return state.products.find(p=>p.code===code);
+  return getProduct(id)||state.combos.find(c=>c.id===id);
+}
+function updateSaleItem(){
+  const form=$("addItem");
+  if(!form) return;
+  const {barcode,pack,qty}=form.elements;
+  const product=saleItem(form.elements.namedItem("item").value,barcode.value);
+  const key=measure(product);
+  const previous=pack.value;
+  const canPack=product && !product.parts && product.pack>0;
+  const packQty=canPack?qtyText(product.pack,key):"";
+  const options=option("unit","Unidad")+(canPack?option("bulk",`Bulto de ${packQty}`)+option("pack",`Caja de ${packQty}`):"");
+  if(pack.innerHTML!==options) pack.innerHTML=options;
+  $("salePackField").hidden=!canPack;
+  pack.value=previous && canPack?previous:"unit";
+  const isPack=pack.value!=="unit";
+  const fractional=!isPack && key!=="unit";
+  qty.type=fractional?"text":"number";
+  qty.inputMode=fractional?"decimal":"numeric";
+  qty.pattern=fractional?"[0-9]+([.,][0-9]{1,3})?":".*";
+  const measuredQty=$("saleMeasureQty");
+  $("saleMeasureField").hidden=!fractional;
+  measuredQty.disabled=!fractional;
+  if(!fractional) measuredQty.value="";
+  $("saleMeasureLabel").textContent=fractional?`Cantidad UM (${measures[key]} en total)`:"Cantidad UM";
+  $("saleQtyLabel").textContent=isPack?(pack.value==="bulk"?"Cantidad de bultos":"Cantidad de cajas"):fractional?"Cantidad de piezas":product?.parts?"Cantidad de combos":"Cantidad de unidades";
+  if(!product){
+    $("saleItemSummary").textContent=barcode.value.trim()?"Código de barras sin coincidencia.":"Elegí un producto o escaneá su código.";
+    return;
+  }
+  const factor=isPack?product.pack:1;
+  const billable=fractional?Number(decimalMeasure(measuredQty.value)):Number(qty.value);
+  const valid=qty.validity.valid&&(!fractional||measuredQty.validity.valid)&&billable>0;
+  const alreadyInCart=cart.reduce((sum,line)=>sum+(line.productId===product.id?line.qty*line.factor:0),0);
+  const tier=priceTier(product,alreadyInCart+(valid?billable*factor:0),priceList);
+  const unit=Math.round(product[tier]*factor);
+  const price=`${money(unit)} por ${isPack?packageName(pack.value).toLowerCase():product.parts?"combo":key==="unit"?"unidad":measures[key]}`;
+  const subtotal=valid?` · Subtotal: ${money(Math.round(unit*billable))}`:"";
+  const equivalent=isPack&&qty.value&&qty.validity.valid?` · Equivale a ${qtyText(roundQty(Number(qty.value)*factor),key)}`:"";
+  const threshold=product.wholesaleFrom?` (mayorista desde ${qtyText(product.wholesaleFrom,key)})`:"";
+  $("saleItemSummary").textContent=`${product.name} · ${price} · ${tier==="wholesale"?"Mayorista":"Minorista"}${threshold}${equivalent}${subtotal}`;
+}
+function purchases(){
+  return heading("Compras",admin()?"Ingresá mercadería y revisá las compras registradas.":"Ingresá mercadería al Depósito Central.",button("Cargar compra","purchase","",true))+
+   (admin()?card("Historial de compras",table(["Fecha","Proveedor","Artículos","Total","Referencia"],state.purchases.slice().reverse().map(p=>[stamp(p.date),esc(state.suppliers.find(s=>s.id===p.supplier).name),p.items.map(item=>`${esc(item.name)} · ${item.presentation&&item.presentation!=="unit"?qtyText(item.qty,item.presentation==="bulk"?"bulk":"box")+" · ":""}${qtyText(item.units,item.measure || measure(getProduct(item.id)))}`).join("<br>"),money(p.amount),esc(p.ref)]))):"");
+}
+function suppliers(){
+  return heading("Proveedores","Pagos, anticipos y cuentas corrientes.",button("Nuevo proveedor","supplier","",true))+
+    card("Cuentas de proveedores",table(["Proveedor","Contacto","Saldo",""],state.suppliers.map(s=>[esc(s.name),esc(s.contact)||"—",balance(debt(s.id)),button("Ver cuenta","account",s.id)+button("Registrar pago","pay",s.id)])));
+}
+function assistant(){
+  return heading("Asistente","Consultá stock, ajustá precios o cargá productos.")+
+    card("Escribí un pedido",`<form id="assistantForm">
+      ${input("Pedido","request",'required maxlength="240" placeholder="Ej. Subí 10 pesos al queso en la lista mayorista"')}
+      <div>${submit("Consultar")}</div><p class="error" role="alert"></p>
+    </form><div class="toolbar">
+      ${button("Consultar stock de ejemplo","assistantExample","stock")}
+      ${button("Probar un cambio de precio","assistantExample","price")}
+      ${button("Probar alta de producto","assistantExample","create")}
+    </div><div id="assistantResult" aria-live="polite"></div>`);
+}
+const searchText = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function showAssistant(html){
+  $("assistantResult").innerHTML=html?`<div class="assistant-result">${html}</div>`:"";
+}
+const assistantMoney = String.raw`(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[.,]\d{1,2})?`;
+const assistantChange = /\b(sub(?:i(?:r|lo)?|ile|ele|e)|aument(?:a(?:r|lo|le)?|e)|increment(?:a(?:r|lo|le)?|e)|baj(?:a(?:r|lo|le)?|e)|reduc(?:i(?:r|lo)?|ile|e)|rebaj(?:a(?:r|lo|le)?|e))\b/g;
+const assistantList = /\b(mayorista|minorista)\b/g;
+const assistantFiller = /\b(el|la|los|las|al|del|de|en|a|para|por|con|un|una|su|sus|precio|precios|lista|producto|articulo|favor|quiero|podes|podrias|me|necesito|que|le|cobras)\b/g;
+function assistantName(text){
+  return searchText(text).replace(/[^a-z0-9]+/g," ").trim();
+}
+function matchingAssistantProducts(query){
+  const name=assistantName(query);
+  if(!name) return [];
+  const exact=state.products.filter(p=>assistantName(p.name)===name||p.code===name);
+  if(exact.length) return exact;
+  const words=name.split(" ");
+  return state.products.filter(product=>{
+    const parts=assistantName(product.name).split(" ");
+    return words.every(word=>parts.some(part=>/^\d/.test(word)?part===word:part.startsWith(word)));
+  });
+}
+function parseAssistantRequest(request){
+  const text=searchText(request);
+  const create=text.match(/\b(?:carg|agreg|cre|registr)(?:a|ar|ame|ues|uesme|e|es)\s+(?:un\s+|el\s+|este\s+)?(?:nuevo\s+)?(?:producto|articulo)(?:\s+nuevo)?[\s:]+/) || text.match(/^(?:carga|cargar|cargame|agrega|agregar|agregame|crea|crear)\s+(?!la\s+compra\b|una\s+compra\b|compra\b|stock\b|una\s+venta\b|venta\b)(?=\S)/);
+  if(create){
+    const query=request.slice(create.index+create[0].length).trim().replace(/^[«“"]|[»”"]$/g,"");
+    if(!assistantName(query)) throw Error("¿Cómo se llama el producto nuevo?");
+    return {kind:"create",query};
+  }
+  if(/\b(stock|existencias|inventario)\b/.test(text)&&!text.match(assistantChange)){
+    return {kind:"stock",query:text.replace(/^.*?\b(?:stock|existencias|inventario)\b\s*(?:(?:de|del|para)\s+)?/,"").replace(/[?.!]+$/,"")};
+  }
+  const verbs=[...text.matchAll(assistantChange)];
+  if(verbs.length!==1) throw Error("Por ahora puedo consultar stock o cambiar el precio de un producto por vez.");
+  if(/\b(no|sin|excepto|si|salvo|menos)\b/.test(text))
+    throw Error("El pedido tiene una condición. Indicá un solo cambio de precio sin condiciones.");
+  const amounts=[...text.matchAll(new RegExp(String.raw`(\$\s*${assistantMoney})(?:\s*pesos?)?|(\b${assistantMoney})\s*(%|por ciento|pesos?\b)`,"g"))];
+  if(amounts.length!==1) throw Error("¿Cuánto querés cambiar? Indicá un solo monto, por ejemplo «10 pesos» o «10 %».");
+  const [token,currency,value,unit]=amounts[0];
+  const raw=currency?currency.replace(/^\$\s*/,""):value;
+  const magnitude=Number(raw.includes(",")||/\.\d{3}(?:\.|$)/.test(raw)?raw.replaceAll(".","").replace(",","."):raw);
+  const mode=unit==="%"||unit==="por ciento"?"percent":"pesos";
+  const valueSigned=magnitude*(/^(baj|reduc|rebaj)/.test(verbs[0][0])?-1:1);
+  if(!Number.isFinite(valueSigned)||!valueSigned||(mode==="percent"&&valueSigned < -100))
+    throw Error("Ingresá un importe o porcentaje válido.");
+  const lists=[...new Set([...text.matchAll(assistantList)].map(match=>match[0]))];
+  if(lists.length>1) throw Error("Indicá una sola lista de precios por cada cambio.");
+  const tier=lists[0]==="mayorista"?"wholesale":lists[0]==="minorista"?"retail":null;
+  const query=text.replace(token," ").replace(assistantChange," ").replace(assistantList," ").replace(assistantFiller," ")
+    .replace(/\b(?:este|ese|esta|esa|mismo)\b/g," ").replace(/\s+/g," ").trim();
+  return {kind:"price",query,mode,value:valueSigned,tier};
+}
+async function submitAssistant(form){
+  const request=form.elements.request.value.trim();
+  const error=form.querySelector(".error");
+  assistantDraft=null;
+  error.textContent="";
+  showAssistant("");
+  if(document.body.dataset.assistantModel!=="enabled"){
+    try{prepareAssistant(parseAssistantRequest(request));}
+    catch(issue){error.textContent=issue.message;}
+    return;
+  }
+  showAssistant("<p>Interpretando el pedido…</p>");
+  const submitButton=form.querySelector('button[type="submit"]');
+  submitButton.disabled=true;
+  try{
+    const response=await fetch("/api/assistant",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:request})
+    });
+    const plan=await response.json();
+    if(!form.isConnected||form.elements.request.value.trim()!==request)return;
+    if(!response.ok)throw Error(plan.error);
+    if(plan.kind==="clarify"){
+      showAssistant(`<p>${esc(plan.question || "¿Podés aclarar el pedido?")}</p>`);
+      return;
+    }
+    prepareAssistant(plan);
+  }catch(issue){
+    if(form.isConnected&&form.elements.request.value.trim()===request){
+      showAssistant("");
+      error.textContent=issue.message;
+    }
+  }finally{
+    submitButton.disabled=false;
+  }
+}
+function prepareAssistant(plan){
+  if(!["create","stock","price"].includes(plan.kind)||typeof plan.query!=="string")
+    throw Error("No pude interpretar el pedido. Reformulalo para continuar.");
+  if(plan.kind==="price"&&(!["percent","pesos"].includes(plan.mode)||!Number.isFinite(plan.value)||!plan.value||
+    (plan.mode==="percent"&&plan.value < -100)||![null,"retail","wholesale"].includes(plan.tier)))
+    throw Error("Indicá cuánto querés cambiar el precio y en qué lista.");
+  if(plan.kind==="create"&&!assistantName(plan.query))throw Error("¿Cómo se llama el producto nuevo?");
+  if(plan.kind==="create") return prepareAssistantProduct(plan.query);
+  const query=assistantName(plan.query);
+  const matches=query?matchingAssistantProducts(query):state.products;
+  if(!matches.length) throw Error("No encontré ese producto. Probá con su nombre o código.");
+  assistantDraft={...plan,matches:matches.map(p=>p.id)};
+  if(query&&matches.length===1) return chooseAssistantProduct(matches[0].id);
+  showAssistant(`<p>${query?"Encontré varios productos parecidos. ¿Cuál querés usar?":"¿Sobre qué producto querés hacer el cambio?"}</p>
+    <div class="actions">${matches.map(p=>button(esc(p.name)+(p.code?` · ${esc(p.code)}`:""),"assistantProduct",p.id)).join("")}</div>`);
+}
+function prepareAssistantProduct(name){
+  const exact=state.products.find(product=>assistantName(product.name)===assistantName(name));
+  if(exact){
+    showAssistant(`<p>Ya existe <strong>${esc(exact.name)}</strong>. Podés revisar sus precios en Stock.</p>`);
+    return;
+  }
+  const base=assistantName(name).replace(/\b(?:x\s+)?\d\S*(?:\s+(?:l|litros?|ml|cc|kg|g|gr))?\b/g,"");
+  const similar=matchingAssistantProducts(base);
+  assistantDraft={kind:"create",name};
+  showAssistant((similar.length?`<p>Encontré productos parecidos. Revisá si ya está cargado:</p><ul>${similar.map(p=>`<li>${esc(p.name)}</li>`).join("")}</ul>`:"")+
+    `<p>¿Qué precio minorista y mayorista querés ponerle a <strong>${esc(name)}</strong>?</p>
+    <div class="actions">${button("Completar precios","assistantCreate","",true)}${button("Cancelar","assistantCancel")}</div>`);
+}
+function chooseAssistantProduct(id){
+  if(!admin()||!assistantDraft?.matches.includes(id))return;
+  const product=getProduct(id);
+  if(assistantDraft.kind==="stock"){
+    showAssistant(`<p><strong>${esc(product.name)}</strong> · ${qtyText(product.stock,measure(product))} en el Depósito Central.</p>`);
+    return;
+  }
+  assistantDraft.id=id;
+  if(!assistantDraft.tier){
+    showAssistant(`<p>¿En qué lista querés cambiar el precio de <strong>${esc(product.name)}</strong>?</p><div class="actions">
+      ${button("Minorista","assistantTier","retail")}${button("Mayorista","assistantTier","wholesale")}${button("Cancelar","assistantCancel")}</div>`);
+    return;
+  }
+  const {mode,value,tier}=assistantDraft;
+  const before=product[tier];
+  const after=mode==="percent"?Math.round(before*(1+value/100)):before+cash(value);
+  if(!Number.isSafeInteger(after)||after<0||after===before){
+    showAssistant("<p>El cambio no produce un precio válido distinto del actual.</p>");
+    return;
+  }
+  Object.assign(assistantDraft,{before,after});
+  const adjustment=mode==="pesos"?money(Math.abs(value)):`${new Intl.NumberFormat("es-AR").format(Math.abs(value))} %`;
+  showAssistant(`<p><strong>${esc(product.name)}</strong> · ${value>0?"Aumento":"Reducción"} de ${adjustment}</p>
+    <p>Precio ${tier==="wholesale"?"mayorista":"minorista"} por ${measures[measure(product)]}: ${money(before)} → <strong>${money(after)}</strong></p>
+    <div class="actions">${button("Confirmar cambio","assistantConfirm","",true)}${button("Cancelar","assistantCancel")}</div>`);
+}
+let onSubmit;
+function dialog(title,html,handler){
+  const modal=$("modal");
+  modal.innerHTML = `<header><h2 id="dialogTitle">${title}</h2>${button("Cerrar","dismiss")}</header>${handler?`<form id="dialogForm">${html}<p class="error" role="alert"></p></form>`:html}`;
+  onSubmit=handler;
+  if(!modal.open) modal.showModal();
+}
+function finish(){ $("modal").close(); save(); }
+function apply(handler,form){
+  try{handler(Object.fromEntries(new FormData(form)),form);}
+  catch(error){form.querySelector(".error").textContent=error.message;}
+}
+function openBox(){
+  dialog("Abrir Caja Local",number("Cambio inicial","change",0,"0.01",0)+(admin()?`<p class="label">Disponible en Caja Central: ${money(central())}</p>`:"")+submit("Confirmar apertura"), data=>{
+    if(state.session) throw Error("La Caja Local ya está abierta.");
+    const change=cash(data.change);
+    if(change>central()) throw Error("La Caja Central no tiene saldo suficiente para entregar ese cambio.");
+    state.session={id:uid(),date:now(),change};
+    movement("central","Cambio entregado a Caja Local",-change,state.session.id);
+    movement("local","Cambio inicial recibido",change,state.session.id);
+    finish();
+  });
+}
+function closeBox(){
+  if(!state.session) return;
+  dialog("Cerrar Caja Local",`<p>Efectivo esperado <strong>${money(local())}</strong></p>`+
+    number("Efectivo contado","counted")+`<p id="difference" aria-live="polite"></p>`+
+    input("Motivo de la diferencia","reason","maxlength=160")+submit("Confirmar cierre"), data=>{
+    if(!state.session) throw Error("La Caja Local ya está cerrada.");
+    const expected=local(),counted=cash(data.counted),diff=counted-expected,reason=data.reason.trim();
+    if(diff && !reason) throw Error("Ingresá un motivo para el faltante o sobrante.");
+    const session=state.session;
+    const amounts=Object.fromEntries(paymentMethods.map(method=>[method,total(state.sales.filter(s=>s.session===session.id && !s.void && s.method===method))]));
+    const date=now();
+    const digital=Object.fromEntries(Object.values(digitalMethods).map(method=>[method,digitalTotals(state.sales.filter(sale=>sale.session===session.id&&sale.method===method),date)]));
+    state.closes.push({id:session.id,date,change:session.change,expected,counted,diff,reason,amounts,digital});
+    movement("central","Traspaso esperado al cierre",expected,session.id);
+    if(diff) movement("central",`${diff<0?"Faltante":"Sobrante"} al cierre · ${reason}`,diff,session.id);
+    movement("local","Efectivo entregado a Caja Central",-counted,session.id);
+    if(diff) movement("local","Ajuste por conteo",diff,session.id);
+    state.session=null; resetCart(); finish();
+  });
+}
+function movementForm(box,defaultSupplier="",defaultKind="expense"){
+  if(!admin()&&box!=="local") return;
+  const choosingBox=!box;
+  if(box==="local"&&!state.session) return;
+  const boxOptions=(state.session?option("local","Caja Local"):"")+option("central","Caja Central");
+  const kinds=[["expense","Egreso"],["payment","Pago a proveedor"],["income","Ingreso"]].map(([value,label])=>`<option value="${value}" ${value===defaultKind?"selected":""}>${label}</option>`).join("");
+  const supplierOptions=state.suppliers.map(s=>`<option value="${esc(s.id)}" ${s.id===defaultSupplier?"selected":""}>${esc(s.name)}</option>`).join("");
+  dialog(choosingBox?"Registrar pago":`Movimiento · ${boxName(box)}`,(choosingBox?select("Caja","box",boxOptions):"")+
+    select("Tipo de movimiento","kind",kinds)+`<div id="supplierField" ${defaultKind==="payment"?"":"hidden"}>${select("Proveedor","supplier",supplierOptions)}<p class="label" id="payBalance"></p></div>`+
+    number("Importe en efectivo","amount",0.01)+input("Concepto o referencia","note","maxlength=150")+submit("Guardar movimiento"),data=>{
+    const target=box||data.box;
+    if(target==="local"&&!state.session) throw Error("Abrí la Caja Local para registrar el movimiento.");
+    const amount=cash(data.amount), note=data.note.trim(), id=uid();
+    if(data.kind==="payment"){
+      const supplier=state.suppliers.find(s=>s.id===data.supplier);
+      if(!supplier) throw Error("Seleccioná un proveedor.");
+      movement(target,`Pago a ${supplier.name}${note?" · "+note:""}`,-amount,id);
+      state.accounts.push({supplier:supplier.id,date:now(),label:"Pago",note,amount:-amount,box:target,ref:id});
+    }else{
+      if(!note) throw Error("Ingresá el concepto del movimiento.");
+      movement(target,note,data.kind==="income"?amount:-amount,id);
+    }
+    finish();
+  });
+  updatePayment();
+}
+function updatePayment(){
+  const form=$("dialogForm");
+  const field=$("supplierField");
+  if(!field)return;
+  field.hidden=form.elements.kind.value!=="payment";
+  form.elements.supplier.disabled=field.hidden;
+  if(!field.hidden&&admin()){
+    const current=debt(form.elements.supplier.value);
+    $("payBalance").textContent=`Saldo actual: ${new DOMParser().parseFromString(balance(current),"text/html").body.textContent}. Después del pago: ${new DOMParser().parseFromString(balance(current-cash(form.elements.amount.value)),"text/html").body.textContent}.`;
+  }
+}
+function productForm(id,suggestedName="",onCreated){
+  const p=id?getProduct(id):null;
+  dialog(p?"Editar producto":"Nuevo producto",`<div class="fields">`+
+    input("Nombre","name",`value="${esc(p?.name ?? suggestedName)}" required`)+input("Código de barras","code",`value="${esc(p?.code)}"`)+
+    `<label>Categoría<select name="category">${categoryOptions(p?.category??"")}</select></label>`+
+    `<label>Mayorista desde<input name="wholesaleFrom" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${p?.wholesaleFrom ?? ""}" placeholder="Sin mínimo automático"><span class="label">En la unidad de medida del producto.</span></label>`+(p?`<p class="label">Unidad de medida: ${measures[measure(p)]}</p>`:select("Unidad de medida","measure",option("unit","Unidad")+option("kg","Kilogramo")+option("l","Litro")+option("m","Metro")))+number("Cantidad por bulto o caja en la misma medida","pack",0.001,"0.001",p?.pack??1)+
+    number("Precio minorista por medida","retail",0,"0.01",p?p.retail/100:onCreated?"":0)+number("Precio mayorista por medida","wholesale",0,"0.01",p?p.wholesale/100:onCreated?"":0)+
+    (p?"":number("Stock inicial","initial",0,"0.001",0))+`</div>`+submit("Guardar producto"),data=>{
+    const name=data.name.trim(), code=data.code.trim();
+    if(!name) throw Error("Ingresá un nombre.");
+    if(onCreated&&state.products.some(item=>assistantName(item.name)===assistantName(name))) throw Error("Ya existe un producto con ese nombre.");
+    if(code&&state.products.some(item=>item.id!==id && item.code===code)) throw Error("Ese código ya está asignado.");
+    const key=p?measure(p):data.measure;
+    const initial=p?0:quantity(data.initial,key);
+    const wholesaleFrom=data.wholesaleFrom?quantity(decimalMeasure(data.wholesaleFrom),key,0.001):null;
+    const category=categories.has(data.category)?data.category:"";
+    const info={name,code,category,wholesaleFrom,measure:key,pack:quantity(data.pack,key,0.001),retail:cash(data.retail),wholesale:cash(data.wholesale)};
+    if(p) Object.assign(p,info);
+    else{
+      const newId=uid();
+      state.products.push({id:newId,...info,stock:0});
+      if(initial) stockChange(newId,initial,"Stock inicial",newId);
+      finish();
+      if(onCreated) onCreated(JSON.parse(localStorage.getItem(storageKey)).products.find(item=>item.id===newId));
+      return;
+    }
+    finish();
+  });
+}
+function comboForm(){
+  const component = () => `<div class="fields">${select("Producto","component",products())}${number("Cantidad por combo","partQty",0.001,"0.001",1)}</div>`;
+  dialog("Crear combo",input("Nombre","name")+`<div class="fields">${number("Precio minorista","retail")}${number("Precio mayorista","wholesale")}</div><div id="components">${component()}</div>`+button("Agregar componente","component")+submit("Guardar combo"),(data,form)=>{
+    if(!data.name.trim()) throw Error("Ingresá un nombre.");
+    const fields=new FormData(form),parts=new Map();
+    fields.getAll("component").forEach((id,i)=>parts.set(id,roundQty((parts.get(id)||0)+quantity(fields.getAll("partQty")[i],measure(getProduct(id)),0.001))));
+    state.combos.push({id:uid(),name:data.name.trim(),retail:cash(data.retail),wholesale:cash(data.wholesale),parts:[...parts].map(([id,qty])=>({id,qty}))});
+    finish();
+  });
+  $("components").dataset.row=component();
+}
+function purchaseForm(){
+  const row=()=>`<div class="fields">${select("Producto","product",products())}${number("Cantidad","qty",0.001,"0.001",1)}${select("Presentación","pack",option("unit","Unidad")+option("bulk","Bulto")+option("pack","Caja"))}</div>`;
+  dialog("Cargar compra",select("Proveedor","supplier",providers())+input("N.º de factura o remito","ref","maxlength=80")+
+    `<div id="purchaseItems">${row()}</div>`+button("Agregar artículo","purchaseRow")+input("Total de la factura o remito","invoiceTotal",'inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="Ej. 45000,50" required')+`<p id="purchaseSummary" class="label"></p>`+submit("Confirmar compra"),(data,form)=>{
+    const {items,amount}=readPurchase(form,true);
+    const supplier=state.suppliers.find(s=>s.id===data.supplier);
+    if(!supplier||!items.length) throw Error("Seleccioná el proveedor y los productos.");
+    const id=uid();
+    items.forEach(item=>stockChange(item.id,item.units,"Ingreso por compra",id));
+    state.purchases.push({id,date:now(),supplier:supplier.id,ref:data.ref,items,amount});
+    state.accounts.push({supplier:supplier.id,date:now(),label:"Compra",note:data.ref,amount,ref:id});
+    finish();
+  });
+  $("purchaseItems").dataset.row=row();
+  updatePurchase();
+}
+function readPurchase(form,validate=false){
+  const fields=new FormData(form);
+  const quantities=fields.getAll("qty"),packs=fields.getAll("pack");
+  const items=fields.getAll("product").map((id,i)=>{
+    const p=getProduct(id),key=measure(p),isPack=packs[i]!=="unit";
+    const qty=validate?quantity(quantities[i],isPack?"unit":key,0.001):Number(quantities[i]);
+    return {id,name:p.name,measure:key,presentation:packs[i],qty,units:roundQty(qty*(isPack?p.pack:1))};
+  });
+  const amount=cash(decimalMeasure(fields.get("invoiceTotal")));
+  if(validate&&(!Number.isSafeInteger(amount)||amount<0)) throw Error("Ingresá el total del comprobante.");
+  return {items,amount:Number.isFinite(amount)?amount:0};
+}
+function updatePurchase(){
+  if(!$("purchaseSummary"))return;
+  const form=$("dialogForm"),{items,amount}=readPurchase(form);
+  const result=new DOMParser().parseFromString(balance(debt(form.elements.supplier.value)+amount),"text/html").body.textContent;
+  $("purchaseSummary").textContent=`Entrada al depósito: ${items.map(item=>qtyText(item.units,item.measure)).join(" + ")}. Total: ${money(amount)}.`+(admin()?` Cuenta del proveedor: ${result}.`:"");
+}
+function ticket(id){
+  const sale=state.sales.find(s=>s.id===id);
+  if(!sale)return;
+  const msg=ticketWarning;ticketWarning="";
+  dialog("Ticket de venta",`<p class="sub">Ticket ${ticketNumber(sale)} · ${stamp(sale.date)} · ${sale.method} · ${sale.void?"Anulada":"Confirmada"}</p>`+
+   (msg?`<p class="error">${esc(msg)}</p>`:"")+
+   (sale.discount?table([...saleColumns,"Cobrado por línea"],sale.lines.map(line=>[...saleLineCells(line),money(line.chargedAmount)])):table(saleColumns,sale.lines.map(saleLineCells)))+
+   summaryMarkup({subtotal:sale.subtotal??sale.amount,discount:sale.discount??0,amount:sale.amount})+(sale.void?
+     `<p class="label">Anulada el ${stamp(sale.void.date)}${sale.void.by ? " · "+esc(sale.void.by) : ""}</p>
+      <p>Motivo: ${esc(sale.void.reason)}</p><p class="label">Devolución: ${esc(sale.void.refund)}</p>
+      ${sale.void.refundConfirmedAt?`<p class="label">Confirmación: ${stamp(sale.void.refundConfirmedAt)} · ${esc(sale.void.refundConfirmedBy?.label || sale.void.by)}</p>`:""}
+      ${admin()&&sale.void.refund==="Pendiente"?button("Confirmar devolución","refundDigital",sale.id):""}`:""));
+}
+function voidSale(id){
+  const sale=state.sales.find(s=>s.id===id);
+  if(!sale||sale.void)return;
+  const inCash=sale.method==="Efectivo";
+  const needsCash=inCash && state.session?.id!==sale.session;
+  if(inCash && !admin() && !state.session){
+    dialog("Anular venta",'<p>Abrí la Caja Local para registrar la devolución en efectivo.</p>');
+    return;
+  }
+  dialog("Anular venta",`<p>Se devolverán las unidades al stock. Importe ${money(sale.amount)}.</p>`+
+    (needsCash && admin()?select("Caja para devolver efectivo","box",(state.session?option("local","Caja Local"):"")+option("central","Caja Central")):"")+
+    (inCash && !admin()?'<p class="label">El importe se ajustará en la Caja Local.</p>':"")+
+    (sale.method==="Efectivo"?"":select("Estado de devolución","refund",option("Pendiente","Pendiente")+option("Confirmada","Confirmada")))+
+    input("Motivo","reason","maxlength=180 required")+submit("Confirmar anulación"),data=>{
+    if(sale.void)throw Error("La venta ya está anulada.");
+    const reason=data.reason.trim();
+    if(!reason) throw Error("Ingresá el motivo de la anulación.");
+    sale.lines.forEach(l=>l.parts.forEach(part=>stockChange(part.id,part.qty*l.qty,"Devolución por anulación",id)));
+    if(inCash) movement(admin()?(data.box||"local"):"local","Reversión de venta · "+reason,-sale.amount,id);
+    sale.void={date:now(),reason,by:admin()?"Administradora":"Vendedor",refund:data.refund||"Efectivo ajustado"};
+    finish();
+  });
+}
+function confirmDigitalRefund(id){
+  if(!admin())return;
+  const sale=state.sales.find(row=>row.id===id);
+  if(!sale||sale.method==="Efectivo"||sale.void?.refund!=="Pendiente")return;
+  dialog("Confirmar devolución digital",
+    `<p>Ticket ${ticketNumber(sale)} · ${sale.method} · <strong>${money(sale.amount)}</strong></p>
+    <p>Registrá la confirmación cuando la devolución ya esté efectuada.</p>`+submit("Registrar devolución confirmada"),()=>{
+      if(!admin()||sale.void.refund!=="Pendiente")throw Error("La devolución ya cambió de estado.");
+      sale.void.refund="Confirmada";
+      sale.void.refundConfirmedAt=now();
+      sale.void.refundConfirmedBy=saleActor();
+      finish();
+    });
+}
+function account(id){
+  const supplier=state.suppliers.find(s=>s.id===id);
+  const rows=state.accounts.filter(row=>row.supplier===id).slice().reverse();
+  dialog(esc(supplier.name),`<p class="sub">${balance(debt(id))}</p><div class="toolbar">${button("Registrar pago","pay",id,true)}${button("Ajustar cuenta","accountAdjust",id)}</div>`+
+    table(["Fecha","Movimiento","Caja / referencia","Importe"],rows.map(r=>[stamp(r.date),esc(r.label),esc([r.box?boxName(r.box):"",r.note].filter(Boolean).join(" · ")),signed(r.amount)])));
+}
+const actions={
+  nav(id){page=id;render();if(id==="Ventas")focusSaleInput();},
+  toggleNav(){
+    const collapsed=$("appShell").classList.toggle("collapsed");
+    const toggle=$("navToggle");
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+    toggle.setAttribute("aria-label",collapsed?"Expandir menú":"Plegar menú");
+    toggle.textContent=collapsed?"›":"‹";
+  },
+  openHistory(){
+    if(page!=="Ventas"){page="Ventas";render();}
+    $("salesHistory").open=true;
+    $("salesHistory").querySelector("summary").focus();
+  },
+  selectBox(id){
+    if(!admin()||!boxViews.includes(id))return;
+    selectedBox=id;
+    render();
+    document.querySelector('.box-picker button[aria-pressed="true"]').focus();
+  },
+  sellerPay(){movementForm("local","","payment");},
+  dismiss(){ $("modal").close();if(page==="Ventas")focusSaleInput(); },
+  assistantExample(kind){
+    const form=$("assistantForm");
+    const examples={stock:"Stock de queso cremoso",price:"Subí 10 % el precio mayorista de gaseosa cola",create:"Quiero que me cargues este nuevo producto FERNET BRANCA X 1L"};
+    form.elements.request.value=examples[kind];
+    form.requestSubmit();
+  },
+  assistantProduct:chooseAssistantProduct,
+  assistantCreate(){
+    if(!admin()||assistantDraft?.kind!=="create")return;
+    const {name}=assistantDraft;
+    assistantDraft=null;
+    productForm("",name,saved=>{
+      showAssistant(`<p><strong>${esc(saved.name)} quedó guardado en Stock.</strong></p>
+        <p>Minorista: ${money(saved.retail)} · Mayorista: ${money(saved.wholesale)}</p>`);
+    });
+  },
+  assistantTier(tier){
+    if(!admin()||!assistantDraft?.id||!["retail","wholesale"].includes(tier))return;
+    assistantDraft.tier=tier;
+    chooseAssistantProduct(assistantDraft.id);
+  },
+  assistantCancel(){assistantDraft=null;showAssistant("");},
+  assistantConfirm(){
+    if(!admin()||!Number.isSafeInteger(assistantDraft?.after))return;
+    const {id,tier,before,after}=assistantDraft;
+    assistantDraft=null;
+    const product=getProduct(id);
+    if(product[tier]!==before){
+      showAssistant("<p>El precio cambió desde que se preparó el pedido. Volvé a consultarlo antes de confirmar.</p>");
+      return;
+    }
+    product[tier]=after;
+    save();
+    const persisted=JSON.parse(localStorage.getItem(storageKey)).products.find(p=>p.id===id);
+    showAssistant(`<p><strong>Precio guardado</strong> · ${esc(product.name)} · ${money(persisted[tier])} por ${measures[measure(product)]}.</p>`);
+  },
+  open:openBox, close:closeBox, expense:id=>movementForm(id,"",page==="Inicio"?"payment":"expense"), pay:id=>movementForm(null,id,"payment"),
+  product:productForm, combo:comboForm, purchase:purchaseForm, account, ticket, void:voidSale, refundDigital:confirmDigitalRefund,
+  lineDiscount(id){discountForm(Number(id));},
+  ticketDiscount(){if(cart.length)discountForm();},
+  removeDiscount(id){
+    if(id==="ticket")ticketDiscount=null;
+    else if(cart[Number(id)])delete cart[Number(id)].discount;
+    $("modal").close();
+    updateCart();
+  },
+  component(){ $("components").insertAdjacentHTML("beforeend",$("components").dataset.row); },
+  purchaseRow(){ $("purchaseItems").insertAdjacentHTML("beforeend",$("purchaseItems").dataset.row);updatePurchase(); },
+  remove(id){cart.splice(Number(id),1);if(!cart.length)ticketDiscount=null;updateCart();updateSaleItem();},
+  supplier(){
+    dialog("Nuevo proveedor",input("Nombre","name")+input("Contacto","contact","maxlength=120")+submit("Guardar proveedor"),data=>{
+      if(!data.name.trim()) throw Error("Ingresá un nombre.");
+      state.suppliers.push({id:uid(),name:data.name.trim(),contact:data.contact.trim()});finish();
+    });
+  },
+  accountAdjust(id){
+    dialog("Ajustar cuenta",select("Tipo","kind",option("increase","Aumentar deuda")+option("decrease","Reducir deuda o aumentar saldo a favor"))+
+      number("Importe","amount",0.01)+input("Motivo","note")+submit("Confirmar ajuste"),data=>{
+      if(!data.note.trim()) throw Error("Ingresá el motivo.");
+      state.accounts.push({supplier:id,date:now(),label:"Ajuste de cuenta",note:data.note.trim(),amount:cash(data.amount)*(data.kind==="increase"?1:-1),ref:uid()});finish();
+    });
+  },
+  inventory(id){
+    dialog(esc(getProduct(id).name),`<p>Disponible: <strong>${qtyText(getProduct(id).stock,measure(getProduct(id)))}</strong></p><div class="toolbar">${button("Registrar conteo","count",id)}</div>`+
+      table(["Fecha","Movimiento","Unidades"],state.inventory.filter(r=>r.id===id).slice().reverse().map(r=>[stamp(r.date),esc(r.label),qtyText(r.qty,measure(getProduct(id)))])));
+  },
+  count(id){
+    dialog("Registrar conteo",number("Cantidad contada","qty",0,"0.001")+input("Motivo","note")+submit("Guardar conteo"),data=>{
+      if(!data.note.trim()) throw Error("Ingresá el motivo.");
+      stockChange(id,quantity(data.qty,measure(getProduct(id)))-getProduct(id).stock,"Conteo · "+data.note.trim(),uid());finish();
+    });
+  },
+  closed(id){
+    const c=state.closes.find(row=>row.id===id);
+    const difference=c.diff<0?"Faltante":c.diff>0?"Sobrante":"Diferencia";
+    dialog("Detalle del cierre",`<p class="sub">${stamp(c.date)}</p><section class="card cash-summary">
+      <div><p class="label">Efectivo contado y traspasado</p><p class="metric">${money(c.counted)}</p></div></section>`+
+      table(["Concepto","Importe"],[["Cambio inicial",money(c.change)],["Ventas · Efectivo",money(c.amounts.Efectivo)],
+        ["Efectivo esperado",money(c.expected)],[difference,signed(c.diff)]])+
+      (c.reason?`<p class="sub">Motivo: ${esc(c.reason)}</p>`:"")+
+      Object.values(digitalMethods).map(method=>{
+        const totals=c.digital?.[method]??digitalTotals(state.sales.filter(sale=>sale.session===c.id&&sale.method===method),c.date);
+        return `<section class="cash-history"><h3>${method} al cierre</h3>${digitalTotalsTable(totals)}</section>`;
+      }).join("")+
+      table(["Caja Local · movimientos","Importe"],state.ledger.filter(m=>m.box==="local"&&m.session===id).map(m=>[esc(m.label),signed(m.amount)])));
+  }
+};
+document.addEventListener("click",event=>{
+  const control=event.target.closest("button[data-action]");
+  if(!control) return;
+  const {action,id}=control.dataset;
+  if(!admin()){
+    if(action==="nav" && !["Inicio","Ventas","Cajas","Compras"].includes(id))return;
+    if(action==="expense" && id!=="local")return;
+    if(!["nav","open","close","expense","sellerPay","purchase","purchaseRow","remove","ticket","void","dismiss","toggleNav","openHistory","lineDiscount","ticketDiscount","removeDiscount"].includes(action))return;
+  }
+  actions[action]?.(id);
+});
+document.addEventListener("input",event=>{
+  const field=event.target;
+  if(field.form?.id==="assistantForm"){
+    assistantDraft=null;
+    showAssistant("");
+    field.form.querySelector(".error").textContent="";
+  }
+  if(field.id==="ticketQuery"){
+    ticketFilters.query=field.value;
+    $("ticketRows").innerHTML=ticketHistory();
+  }
+  if(field.form?.id==="addItem"){
+    if(["saleSearch","barcode"].includes(field.name)) cartInput=field.name;
+    if(field.name==="item" || field.name==="saleSearch") field.form.elements.barcode.value="";
+    if(field.name==="saleSearch"){
+      field.form.elements.namedItem("item").innerHTML=saleOptions(field.value);
+    }
+    updateSaleItem();
+  }
+  if(field.id==="stockSearch"){
+    stockSearch=field.value;
+    $("stockRows").innerHTML=stockRows();
+  }
+  if(field.name==="counted"&&$("difference")){
+    const diff=cash(field.value)-local();
+    $("difference").innerHTML=field.value?(diff?(diff<0?"Faltante ":"Sobrante ")+signed(diff):"Caja cuadrada"):"";
+  }
+  updatePayment();
+  updatePurchase();
+});
+document.addEventListener("change",event=>{
+  const field=event.target;
+  if(field.dataset.cartKey){
+    const line=cart[Number(field.dataset.cartIndex)];
+    if(!line)return;
+    const key=field.dataset.cartKey;
+    try{
+      const measure=isMeasuredLine(line)?line.measure:"unit";
+      line[key]=quantity(decimalMeasure(field.value.trim()),measure,measure==="unit"?1:0.001);
+      field.removeAttribute("aria-invalid");
+      updateCart(false);
+      updateSaleItem();
+    }catch(error){
+      field.value=String(line[key]).replace(".",",");
+      field.setAttribute("aria-invalid","true");
+      $("cartIssue").textContent=error.message;
+    }
+  }
+  if(field.id==="ticketDate"||field.id==="ticketStatus"){
+    ticketFilters[field.id==="ticketDate"?"date":"status"]=field.value;
+    $("ticketRows").innerHTML=ticketHistory();
+  }
+  if(field.form?.id==="checkout"&&field.name==="method")checkoutMethod=field.value;
+  if(event.target.id==="stockCategory"){
+    stockCategory=event.target.value;
+    $("stockRows").innerHTML=stockRows();
+  }
+  if(event.target.id==="profile"){
+    role=event.target.value;
+    assistantDraft=null;
+    page="Inicio";
+    resetCart();
+    ticketFilters={query:"",date:"",status:""};
+    if($("modal").open) $("modal").close();
+    render();
+  }
+  if(event.target.name==="priceList"){
+    priceList=event.target.value;
+    updateSaleItem();
+  }
+  updatePayment();updatePurchase();
+});
+document.addEventListener("keydown",event=>{
+  const field=event.target;
+  if(event.key==="Enter"&&field.dataset.cartKey){
+    event.preventDefault();
+    field.blur();
+    return;
+  }
+  if(event.key!=="Enter"||field.form?.id!=="addItem"||!["barcode","saleSearch"].includes(field.name))return;
+  event.preventDefault();
+  cartInput=field.name;
+  const form=field.form;
+  const item=form.elements.namedItem("item");
+  const error=form.querySelector(".error");
+  error.textContent="";
+  const product=saleItem(item.value,form.elements.barcode.value);
+  if(!product){
+    error.textContent=field.name==="barcode"?"No se encontró ese código.":"No se encontró ese producto.";
+    return;
+  }
+  if(field.name==="barcode"&&field.value.trim()){
+    form.elements.saleSearch.value="";
+    item.innerHTML=saleOptions();
+    item.value=product.id;
+    field.value="";
+    form.elements.pack.value="unit";
+  }
+  updateSaleItem();
+  form.elements.qty.focus();
+  form.elements.qty.select();
+});
+document.addEventListener("submit",event=>{
+  event.preventDefault();
+  const form=event.target;
+  if(form.id==="dialogForm") apply(onSubmit,form);
+  if(form.id==="assistantForm"&&admin()) submitAssistant(form);
+  if(form.id==="addItem") apply(data=>{
+    const item=saleItem(data.item,data.barcode);
+    if(!item)throw Error("No se encontró un producto con ese código.");
+    if(item.parts&&data.pack!=="unit")throw Error("Los combos se agregan por unidad.");
+    const isPack=data.pack!=="unit",key=isPack?"unit":measure(item);
+    const measured=key!=="unit";
+    const count=quantity(measured?decimalMeasure(data.qty):data.qty,key,measured?0.001:1);
+    const qty=measured?quantity(decimalMeasure(data.measuredQty),key,0.001):count;
+    const pack=isPack?item.pack:1;
+    const unit=Math.round(item[priceList]*pack);
+    cart.push({name:item.name+(isPack?` · ${packageName(data.pack)} de ${qtyText(pack,measure(item))}`:""),qty,measure:isPack?(data.pack==="bulk"?"bulk":"box"):key,unit,productId:item.parts?null:item.id,factor:pack,priceTier:priceList,...(measured?{pieces:count}:{}),
+      amount:Math.round(unit*qty),parts:item.parts||[{id:item.id,qty:pack}]});
+    form.reset();
+    form.elements.namedItem("item").innerHTML=saleOptions();
+    form.querySelector(".error").textContent="";
+    updateCart();
+    updateSaleItem();
+    focusSaleInput();
+  },form);
+  if(form.id==="checkout"&&form===$("checkout")) apply(data=>{
+    if(!state.session||!cart.length) throw Error("Necesitás una caja abierta y al menos un artículo.");
+    if(!paymentMethods.includes(data.method))throw Error("Seleccioná un medio de pago.");
+    const summary=saleAmounts();
+    if(summary.error)throw Error(summary.error);
+    const {lines,subtotal,discount,amount}=structuredClone(summary);
+    if(!Number.isSafeInteger(amount)||amount<0)throw Error("Revisá los importes de la venta.");
+    const id=uid(),date=now(),actor=saleActor();
+    const discounts=lines.flatMap((line,index)=>line.lineDiscount?[{line:index,product:line.name,...line.discount,amount:line.lineDiscount,date,actor}]:[]);
+    if(summary.ticketDiscountAmount)discounts.push({...ticketDiscount,amount:summary.ticketDiscountAmount,date,actor});
+    const units=new Map();
+    lines.forEach(line=>line.parts.forEach(part=>units.set(part.id,(units.get(part.id)||0)+part.qty*line.qty)));
+    units.forEach((qty,product)=>stockChange(product,-qty,"Venta",id));
+    const negative=[...units.keys()].map(getProduct).filter(p=>p.stock<0);
+    if(negative.length) ticketWarning="Stock negativo: "+negative.map(p=>p.name).join(", ")+".";
+    state.sales.push({id,date,session:state.session.id,subtotal,discount,amount,lines,discounts,actor,method:data.method});
+    if(data.method==="Efectivo") movement("local","Venta en efectivo",amount,id);
+    resetCart();save();ticket(id);
+  },form);
+});
+window.addEventListener("storage",event=>{
+  if(event.key===storageKey||event.key===null)$("tabWarning").hidden=false;
+});
+$("today").textContent = new Date().toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+render();
+</script></body></html>
