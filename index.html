@@ -926,6 +926,17 @@ main { padding-inline: clamp(14px,2vw,30px); }
   .pos-payment .primary { background: #daf1dd; border-color: #daf1dd; color: #074531; }
   .pos-payment .primary:hover:not(:disabled) { background: #bfe4c6; color: #074531; }
 }
+#operationReview > p + p { margin-top: 8px; }
+#operationReview > .actions { margin-top: 14px; }
+@media (max-width: 720px) {
+  #operationReview .table, .report-data .table { border: 0; }
+  #operationReview table, #operationReview tbody, .report-data table, .report-data tbody { display: block; }
+  #operationReview thead, .report-data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #operationReview tr, .report-data tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 9px; }
+  #operationReview td, .report-data td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  #operationReview td:first-child, .report-data td:first-child, .report-data td:last-child { grid-column: 1 / -1; }
+  #operationReview td[data-label]::before, .report-data td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; }
+}
 @media print {
   body:has(#modal[open]) .shell, body:has(#modal[open]) #modal button { display:none !important; }
   #modal[open] { position:static; width:auto; max-width:100%; max-height:none; box-shadow:none; border:0; }
@@ -1535,6 +1546,7 @@ function purchases(){
    (admin()?card("Historial de compras",table(["Fecha","Proveedor","Artículos","Total","Referencia"],state.purchases.slice().reverse().map(p=>[stamp(p.date),esc(state.suppliers.find(s=>s.id===p.supplier).name),p.items.map(item=>`${esc(item.name)} · ${item.presentation&&item.presentation!=="unit"?qtyText(item.qty,item.presentation==="bulk"?"bulk":"box")+" · ":item.actual?item.qty+" piezas · ":""}${qtyText(item.units,item.measure || measure(getProduct(item.id)))}`).join("<br>"),money(p.amount),esc(p.ref)]))):"");
 }
 function suppliers(){
+  if(accountId)return accountPage();
   return heading("Proveedores","Pagos, anticipos y cuentas corrientes.",button("Nuevo proveedor","supplier","",true))+
     card("Cuentas de proveedores",table(["Proveedor","Contacto","Saldo",""],state.suppliers.map(s=>[esc(s.name),esc(s.contact)||"—",balance(debt(s.id)),button("Ver cuenta","account",s.id)+button("Registrar pago","pay",s.id)])));
 }
@@ -1999,14 +2011,91 @@ function confirmDigitalRefund(id){
       finish();
     });
 }
+const localDay=date=>new Date(new Date(date).getTime()-new Date(date).getTimezoneOffset()*60000).toISOString().slice(0,10);
+function periodBounds(preset,from="",to=""){
+  const today=new Date();
+  const end=localDay(today);
+  if(preset==="today")return [end,end];
+  if(preset==="month")return [localDay(new Date(today.getFullYear(),today.getMonth(),1)),end];
+  if(preset==="week"){
+    today.setDate(today.getDate()-((today.getDay()+6)%7));
+    return [localDay(today),end];
+  }
+  return preset==="custom"?[from,to]:["",""];
+}
+function inPeriod(date,[from,to]){
+  const key=localDay(date);
+  return (!from||key>=from)&&(!to||key<=to);
+}
+function periodFields(filters){
+  return select("Período","preset",[
+    ["all","Todos los movimientos"],["today","Hoy"],["week","Esta semana"],["month","Este mes"],["custom","Personalizado"]
+  ].map(([id,label])=>option(id,label,filters.preset===id)).join(""))+
+    input("Desde","from",`type="date" value="${esc(filters.from||"")}"`)+
+    input("Hasta","to",`type="date" value="${esc(filters.to||"")}"`);
+}
+let accountId="";
+let accountFilters={preset:"all",from:"",to:"",kind:"",query:""};
 function account(id){
-  const supplier=state.suppliers.find(s=>s.id===id);
-  const rows=state.accounts.filter(row=>row.supplier===id).slice().reverse();
-  dialog(esc(supplier.name),`<p class="sub">${balance(debt(id))}</p><div class="toolbar">${button("Registrar pago","pay",id,true)}${button("Ajustar cuenta","accountAdjust",id)}</div>`+
-    table(["Fecha","Movimiento","Caja / referencia","Importe"],rows.map(r=>[stamp(r.date),esc(r.label),esc([r.box?boxName(r.box):"",r.note].filter(Boolean).join(" · ")),signed(r.amount)])));
+  if(!admin()||!state.suppliers.some(supplier=>supplier.id===id))return;
+  accountId=id;
+  accountFilters={preset:"all",from:"",to:"",kind:"",query:""};
+  page="Proveedores";
+  render();
+}
+function accountData(id){
+  const bounds=periodBounds(accountFilters.preset,accountFilters.from,accountFilters.to);
+  let running=0, opening=0;
+  const all=state.accounts.filter(row=>row.supplier===id).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const rows=all.flatMap(row=>{
+    running+=row.amount;
+    if(bounds[0]&&localDay(row.date)<bounds[0])opening=running;
+    const reference=row.note||row.ref||"";
+    const query=searchText(accountFilters.query);
+    return inPeriod(row.date,bounds)&&(!accountFilters.kind||row.label===accountFilters.kind)&&
+      [reference,row.ref||""].some(value=>searchText(value).includes(query))?[{...row,reference,running}]:[];
+  });
+  return {rows,opening,bounds,all};
+}
+function accountRows(){
+  const {rows,opening,bounds}=accountData(accountId);
+  return (bounds[0]?`<p class="label">Saldo inicial del período: ${balance(opening)}</p>`:"")+
+    table(["Fecha y hora","Concepto","Importe","Caja de origen","Referencia","Saldo resultante"],rows.map(row=>[
+      stamp(row.date),esc(row.label),signed(row.amount),row.box?boxName(row.box):"—",esc(row.reference),balance(row.running)
+    ]));
+}
+function accountPage(){
+  const supplier=state.suppliers.find(row=>row.id===accountId);
+  const {all}=accountData(accountId);
+  return heading(esc(supplier.name),"Cuenta corriente",button("Volver a proveedores","backSuppliers"))+
+    `<div class="grid">
+      ${metric("Compras",money(total(all.filter(row=>row.label==="Compra"))),"Total histórico","Compras")}
+      ${metric("Pagos",money(-total(all.filter(row=>row.label==="Pago"))),"Total histórico","Cajas")}
+      ${metric("Saldo",accountBalanceText(debt(accountId)),"Saldo actual","Proveedores")}
+    </div>`+
+    card("Movimientos",`<div class="actions">${button("Registrar pago","pay",accountId,true)}${button("Ajustar cuenta","accountAdjust",accountId)}${button("Descargar estado de cuenta PDF","accountPdf",accountId)}</div>
+      <div class="toolbar" id="accountFilters">${periodFields(accountFilters)}
+      ${select("Operación","kind",["","Compra","Pago","Ajuste de cuenta"].map(label=>option(label,label||"Todas",accountFilters.kind===label)).join(""))}
+      ${input("Buscar referencia","query",`type="search" value="${esc(accountFilters.query)}"`)}</div><div class="report-data" id="accountRows">${accountRows()}</div>`);
+}
+function accountBalanceText(value){
+  return value<0?money(-value)+" a favor":value?money(value)+" por pagar":"Al día";
+}
+function accountPdf(id){
+  if(!admin()||accountId!==id)return;
+  const supplier=state.suppliers.find(row=>row.id===id);
+  const {rows,opening,bounds}=accountData(id);
+  downloadReport("estado-de-cuenta.pdf",["MOSTRADOR | ESTADO DE CUENTA",supplier.name,
+    `Período: ${bounds[0]||"inicio"} a ${bounds[1]||"hoy"}`,
+    `Saldo inicial: ${accountBalanceText(opening)}`,`Saldo actual: ${accountBalanceText(debt(id))}`,"",
+    ...rows.flatMap(row=>[`${stamp(row.date)} | ${row.label} | ${money(row.amount)}`,
+      `Caja: ${row.box?boxName(row.box):"Sin caja"} | Ref.: ${row.reference}`,
+      `Saldo: ${accountBalanceText(row.running)}`,""])]);
 }
 // Action dispatch and delegated events
 const actions={
+  accountPdf,
+  backSuppliers(){accountId="";render();},
   brands:brandsDialog, brandEdit:brandForm,
   ticketPdf,
   printTicket(){ window.print(); },
@@ -2018,7 +2107,7 @@ const actions={
     updateSaleItem();
     form.elements.qty.focus();
   },
-  nav(id){page=id;render();if(id==="Ventas")focusSaleInput();},
+  nav(id){if(id==="Proveedores")accountId="";page=id;render();if(id==="Ventas")focusSaleInput();},
   toggleNav(){
     const collapsed=$("appShell").classList.toggle("collapsed");
     const toggle=$("navToggle");
@@ -2137,7 +2226,18 @@ document.addEventListener("click",event=>{
   }
   actions[action]?.(id);
 });
+function updateReportFilters(field){
+  if(field.closest("#accountFilters")){
+    accountFilters[field.name]=field.value;
+    if(["from","to"].includes(field.name)){
+      accountFilters.preset="custom";
+      $("accountFilters").querySelector('[name="preset"]').value="custom";
+    }
+    $("accountRows").innerHTML=accountRows();
+  }
+}
 document.addEventListener("input",event=>{
+  updateReportFilters(event.target);
   const field=event.target;
   if(field.form?.id==="assistantForm"){
     assistantDraft=null;
@@ -2197,6 +2297,7 @@ document.addEventListener("change",event=>{
   }
   if(event.target.id==="profile"){
     role=event.target.value;
+    accountId="";
     assistantDraft=null;
     page="Inicio";
     resetCart();
