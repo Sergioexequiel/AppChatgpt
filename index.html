@@ -472,7 +472,7 @@ dialog header { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .cash-summary { border-color: #c8ddcc; }
 .cash-summary .metric { font-size: clamp(32px, 5vw, 49px); }
 .box-picker { background: #e8eee6; }
-#stockRows td:nth-child(4), .cash-balance { font-weight: 750; }
+#stockRows td:nth-child(5), .cash-balance { font-weight: 750; }
 .assistant-card { border-top: 3px solid #79a98c; }
 #assistantForm {
   background: #eef5ec;
@@ -957,7 +957,7 @@ let state = JSON.parse(localStorage.getItem(storageKey) || "null") || structured
 // Interface state
 let role = "admin";
 let selectedBox = "local";
-let stockSearch = "", stockCategory = "all";
+let stockSearch = "", stockCategory = "all", stockBrand = "all";
 let assistantDraft = null;
 let page = "Inicio", cart = [], priceList = "retail", ticketWarning = "";
 let checkoutMethod = "Efectivo", cartInput = "barcode", ticketDiscount = null;
@@ -1180,11 +1180,38 @@ function cashMovementRows(box){
   }).reverse();
 }
 // Inventory
+const brandFor = id => (state.brands||[]).find(brand=>brand.id===id);
+function brandOptions(selected,includeDisabled=false){
+  return option("","Sin marca",!selected)+(state.brands||[])
+    .filter(brand=>includeDisabled||brand.active||brand.id===selected)
+    .map(brand=>option(brand.id,brand.name+(brand.active?"":" (inactiva)"),brand.id===selected)).join("");
+}
+function brandsDialog(){
+  if(!admin())return;
+  dialog("Marcas",button("Nueva marca","brandEdit","",true)+table(["Marca","Estado",""],(state.brands||[]).map(brand=>[
+    esc(brand.name),brand.active?"Activa":"Inactiva",button("Editar marca","brandEdit",brand.id)
+  ]),"Todavía no hay marcas."));
+}
+function brandForm(id){
+  if(!admin())return;
+  const brand=brandFor(id);
+  dialog(brand?"Editar marca":"Nueva marca",input("Nombre de marca","name",`required maxlength="80" value="${esc(brand?.name)}"`)+
+    select("Estado","active",option("yes","Activa",brand?.active!==false)+option("no","Inactiva",brand?.active===false))+
+    submit("Guardar marca"),data=>{
+      const name=data.name.trim();
+      if(!name)throw Error("Ingresá el nombre de la marca.");
+      if((state.brands||[]).some(item=>item.id!==id&&searchText(item.name)===searchText(name)))throw Error("Ya existe una marca con ese nombre.");
+      if(brand)Object.assign(brand,{name,active:data.active==="yes"});
+      else (state.brands??=[]).push({id:uid(),name,active:data.active==="yes"});
+      finish();
+    });
+}
 function stock(){
-  return heading("Stock","Depósito Central",button("Nuevo producto","product","",true)+button("Crear combo","combo"))+
+  return heading("Stock","Depósito Central",button("Nuevo producto","product","",true)+button("Crear combo","combo")+button("Marcas","brands"))+
     card("Productos",`<div class="toolbar">
-      ${input("Buscar por nombre o código","stockSearch",`id="stockSearch" type="search" placeholder="Ej. gaseosa" value="${esc(stockSearch)}"`)}
+      ${input("Buscar por nombre, código o marca","stockSearch",`id="stockSearch" type="search" placeholder="Ej. gaseosa" value="${esc(stockSearch)}"`)}
       <label>Categoría<select id="stockCategory">${option("all","Todas las categorías",stockCategory==="all")}${categoryOptions(stockCategory)}</select></label>
+      <label>Marca<select id="stockBrand">${option("all","Todas las marcas",stockBrand==="all")}${brandOptions(stockBrand,true)}</select></label>
     </div><div id="stockRows">${stockRows()}</div>`)+
     card("Combos",table(["Combo","Componentes","Disponibles","Minorista","Mayorista"],state.combos.map(c=>[
       esc(c.name), c.parts.map(part=>`${qtyText(part.qty,measure(getProduct(part.id)))} · ${esc(getProduct(part.id).name)}`).join("<br>"),
@@ -1194,9 +1221,10 @@ function stock(){
 function stockRows(){
   const term=searchText(stockSearch);
   const matching=state.products.filter(p=>(stockCategory==="all"||(p.category??"")===stockCategory)
-    && [p.name,p.code].some(value=>searchText(value??"").includes(term)));
-  return table(["Producto","Categoría","Mayorista desde","Disponible","Minorista","Mayorista",""],matching.map(p=>[
-    `<strong>${esc(p.name)}</strong><br><span class="label">${esc(p.code)}</span>`,`<span class="badge">${categories.get(p.category)||"Sin categoría"}</span>`,p.wholesaleFrom?qtyText(p.wholesaleFrom,measure(p)):"—",`<span class="${p.stock<0?"danger":""}">${qtyText(p.stock,measure(p))}</span>`,`${money(p.retail)} / ${measures[measure(p)]}`,`${money(p.wholesale)} / ${measures[measure(p)]}`,button("Editar","product",p.id)+button("Movimientos","inventory",p.id)
+    && (stockBrand==="all"||(p.brandId||"")===stockBrand)
+    && [p.name,p.code,brandFor(p.brandId)?.name].some(value=>searchText(value??"").includes(term)));
+  return table(["Producto","Categoría","Marca","Mayorista desde","Disponible","Minorista","Mayorista",""],matching.map(p=>[
+    `<strong>${esc(p.name)}</strong><br><span class="label">${esc(p.code)}</span>`,`<span class="badge">${categories.get(p.category)||"Sin categoría"}</span>`,esc(brandFor(p.brandId)?.name||"Sin marca"),p.wholesaleFrom?qtyText(p.wholesaleFrom,measure(p)):"—",`<span class="${p.stock<0?"danger":""}">${qtyText(p.stock,measure(p))}</span>`,`${money(p.retail)} / ${measures[measure(p)]}`,`${money(p.wholesale)} / ${measures[measure(p)]}`,button("Editar","product",p.id)+button("Movimientos","inventory",p.id)
   ]),"No se encontraron productos.");
 }
 // Point of sale, prices and discounts
@@ -1504,7 +1532,7 @@ function checkoutSale(data){
 // Purchases and supplier accounts
 function purchases(){
   return heading("Compras",admin()?"Ingresá mercadería y revisá las compras registradas.":"Ingresá mercadería al Depósito Central.",button("Cargar compra","purchase","",true))+
-   (admin()?card("Historial de compras",table(["Fecha","Proveedor","Artículos","Total","Referencia"],state.purchases.slice().reverse().map(p=>[stamp(p.date),esc(state.suppliers.find(s=>s.id===p.supplier).name),p.items.map(item=>`${esc(item.name)} · ${item.presentation&&item.presentation!=="unit"?qtyText(item.qty,item.presentation==="bulk"?"bulk":"box")+" · ":""}${qtyText(item.units,item.measure || measure(getProduct(item.id)))}`).join("<br>"),money(p.amount),esc(p.ref)]))):"");
+   (admin()?card("Historial de compras",table(["Fecha","Proveedor","Artículos","Total","Referencia"],state.purchases.slice().reverse().map(p=>[stamp(p.date),esc(state.suppliers.find(s=>s.id===p.supplier).name),p.items.map(item=>`${esc(item.name)} · ${item.presentation&&item.presentation!=="unit"?qtyText(item.qty,item.presentation==="bulk"?"bulk":"box")+" · ":item.actual?item.qty+" piezas · ":""}${qtyText(item.units,item.measure || measure(getProduct(item.id)))}`).join("<br>"),money(p.amount),esc(p.ref)]))):"");
 }
 function suppliers(){
   return heading("Proveedores","Pagos, anticipos y cuentas corrientes.",button("Nuevo proveedor","supplier","",true))+
@@ -1783,7 +1811,7 @@ function productForm(id,suggestedName="",onCreated){
   const p=id?getProduct(id):null;
   dialog(p?"Editar producto":"Nuevo producto",`<div class="fields">`+
     input("Nombre","name",`value="${esc(p?.name ?? suggestedName)}" required`)+input("Código de barras","code",`value="${esc(p?.code)}"`)+
-    `<label>Categoría<select name="category">${categoryOptions(p?.category??"")}</select></label>`+
+    `<label>Categoría<select name="category">${categoryOptions(p?.category??"")}</select></label><label>Marca<select name="brandId">${brandOptions(p?.brandId)}</select></label>`+
     `<label>Mayorista desde<input name="wholesaleFrom" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${p?.wholesaleFrom ?? ""}" placeholder="Sin mínimo automático"><span class="label">En la unidad de medida del producto.</span></label>`+(p?`<p class="label">Unidad de medida: ${measures[measure(p)]}</p>`:select("Unidad de medida","measure",option("unit","Unidad")+option("kg","Kilogramo")+option("l","Litro")+option("m","Metro")))+number("Cantidad por bulto o caja en la misma medida","pack",0.001,"0.001",p?.pack??1)+
     number("Precio minorista por medida","retail",0,"0.01",p?p.retail/100:onCreated?"":0)+number("Precio mayorista por medida","wholesale",0,"0.01",p?p.wholesale/100:onCreated?"":0)+
     (p?"":number("Stock inicial","initial",0,"0.001",0))+`</div>`+submit("Guardar producto"),data=>{
@@ -1795,7 +1823,7 @@ function productForm(id,suggestedName="",onCreated){
     const initial=p?0:quantity(data.initial,key);
     const wholesaleFrom=data.wholesaleFrom?quantity(decimalMeasure(data.wholesaleFrom),key,0.001):null;
     const category=categories.has(data.category)?data.category:"";
-    const info={name,code,category,wholesaleFrom,measure:key,pack:quantity(data.pack,key,0.001),retail:cash(data.retail),wholesale:cash(data.wholesale)};
+    const info={name,code,category,brandId:brandFor(data.brandId)?.id||"",wholesaleFrom,measure:key,pack:quantity(data.pack,key,0.001),retail:cash(data.retail),wholesale:cash(data.wholesale)};
     if(p) Object.assign(p,info);
     else{
       const newId=uid();
@@ -1820,7 +1848,7 @@ function comboForm(){
   $("components").dataset.row=component();
 }
 function purchaseForm(){
-  const row=()=>`<div class="fields">${select("Producto","product",products())}${number("Cantidad","qty",0.001,"0.001",1)}${select("Presentación","pack",option("unit","Unidad")+option("bulk","Bulto")+option("pack","Caja"))}</div>`;
+  const row=()=>`<div class="fields">${select("Producto","product",products())}${number("Cantidad","qty",1,"1",1)}${select("Presentación","pack",option("unit","Unidad")+option("bulk","Bulto")+option("pack","Caja"))}<div class="purchase-measure" hidden>${input("Medida total real","actual",'inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" disabled')}</div></div>`;
   dialog("Cargar compra",select("Proveedor","supplier",providers())+input("N.º de factura o remito","ref","maxlength=80")+
     `<div id="purchaseItems">${row()}</div>`+button("Agregar artículo","purchaseRow")+input("Total de la factura o remito","invoiceTotal",'inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="Ej. 45000,50" required')+`<p id="purchaseSummary" class="label"></p>`+submit("Confirmar compra"),(data,form)=>{
     const {items,amount}=readPurchase(form,true);
@@ -1838,10 +1866,14 @@ function purchaseForm(){
 function readPurchase(form,validate=false){
   const fields=new FormData(form);
   const quantities=fields.getAll("qty"),packs=fields.getAll("pack");
+  const rows=[...form.querySelectorAll("#purchaseItems > .fields")];
   const items=fields.getAll("product").map((id,i)=>{
     const p=getProduct(id),key=measure(p),isPack=packs[i]!=="unit";
-    const qty=validate?quantity(quantities[i],isPack?"unit":key,0.001):Number(quantities[i]);
-    return {id,name:p.name,measure:key,presentation:packs[i],qty,units:roundQty(qty*(isPack?p.pack:1))};
+    const qty=validate?quantity(quantities[i],"unit",1):Number(quantities[i]);
+    const actual=rows[i].querySelector('[name="actual"]').value;
+    const units=key==="unit"?roundQty(qty*(isPack?p.pack:1)):
+      validate?quantity(decimalMeasure(actual),key,0.001):Number(decimalMeasure(actual))||0;
+    return {id,name:p.name,measure:key,presentation:packs[i],qty,units,...(key!=="unit"?{actual:true}:{})};
   });
   const amount=cash(decimalMeasure(fields.get("invoiceTotal")));
   if(validate&&(!Number.isSafeInteger(amount)||amount<0)) throw Error("Ingresá el total del comprobante.");
@@ -1849,7 +1881,17 @@ function readPurchase(form,validate=false){
 }
 function updatePurchase(){
   if(!$("purchaseSummary"))return;
-  const form=$("dialogForm"),{items,amount}=readPurchase(form);
+  const form=$("dialogForm");
+  for(const row of form.querySelectorAll("#purchaseItems > .fields")){
+    const key=measure(getProduct(row.querySelector('[name="product"]').value));
+    const wrapper=row.querySelector(".purchase-measure");
+    const actual=wrapper.querySelector("input");
+    wrapper.hidden=actual.disabled=key==="unit";
+    actual.required=key!=="unit";
+    actual.setAttribute("aria-label",`Medida total real (${measures[key]})`);
+    wrapper.querySelector("label").firstChild.textContent=`Medida total real (${measures[key]})`;
+  }
+  const {items,amount}=readPurchase(form);
   const result=new DOMParser().parseFromString(balance(debt(form.elements.supplier.value)+amount),"text/html").body.textContent;
   $("purchaseSummary").textContent=`Entrada al depósito: ${items.map(item=>qtyText(item.units,item.measure)).join(" + ")}. Total: ${money(amount)}.`+(admin()?` Cuenta del proveedor: ${result}.`:"");
 }
@@ -1965,6 +2007,7 @@ function account(id){
 }
 // Action dispatch and delegated events
 const actions={
+  brands:brandsDialog, brandEdit:brandForm,
   ticketPdf,
   printTicket(){ window.print(); },
   pickSaleProduct(id){
@@ -2147,8 +2190,9 @@ document.addEventListener("change",event=>{
     $("ticketRows").innerHTML=ticketHistory();
   }
   if(field.form?.id==="checkout"&&field.name==="method")checkoutMethod=field.value;
-  if(event.target.id==="stockCategory"){
-    stockCategory=event.target.value;
+  if(["stockCategory","stockBrand"].includes(event.target.id)){
+    if(event.target.id==="stockCategory")stockCategory=event.target.value;
+    else stockBrand=event.target.value;
     $("stockRows").innerHTML=stockRows();
   }
   if(event.target.id==="profile"){
