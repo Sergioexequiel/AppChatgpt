@@ -18,9 +18,14 @@ async function verify(browser, origin, viewport, label, scenario) {
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator("#modal");
   const button = (name, scope = page) => scope.getByRole("button", { name, exact: true });
-  const click = (name, scope) => button(name, scope).click();
+  const review = page.locator("#operationReview");
+  const execute = () => button("Ejecutar operación",review).click();
+  const click = async (name, scope) => {
+    await button(name, scope).click();
+    if(["Confirmar apertura","Confirmar cierre","Confirmar venta","Confirmar anulación"].includes(name)&&await review.isVisible())await execute();
+  };
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("mostrador-demo-v1")));
   const field = (name, scope = dialog) => scope.locator(`[name="${name}"]`);
   async function open(amount) {
@@ -46,7 +51,7 @@ async function verify(browser, origin, viewport, label, scenario) {
   }
   try {
     await page.goto(origin);
-    await scenario({ page, dialog, button, click, read, field, open, add, checkout });
+    await scenario({ page, dialog, button, click, read, field, open, add, checkout, review, execute });
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log(`✓ ${label}`);
@@ -288,6 +293,7 @@ async function editableDiscounts({ page, dialog, button, click, field, open, add
     checkout.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
     document.querySelector("#checkout").requestSubmit();
   });
+  await page.locator("#operationReview").getByRole("button",{name:"Ejecutar operación"}).click();
   await dialog.getByRole("heading",{name:"Ticket de venta"}).waitFor();
   const first=await read();
   assert.equal(first.sales.length,1);

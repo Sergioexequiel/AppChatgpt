@@ -926,6 +926,11 @@ main { padding-inline: clamp(14px,2vw,30px); }
   .pos-payment .primary { background: #daf1dd; border-color: #daf1dd; color: #074531; }
   .pos-payment .primary:hover:not(:disabled) { background: #bfe4c6; color: #074531; }
 }
+@media print {
+  body:has(#modal[open]) .shell, body:has(#modal[open]) #modal button { display:none !important; }
+  #modal[open] { position:static; width:auto; max-width:100%; max-height:none; box-shadow:none; border:0; }
+  #modal::backdrop { display:none; }
+}
 </style>
 </head>
 <body><div class="shell" id="appShell"><aside><div class="brand-row"><div class="brand"><span id="brandMark" class="brand-mark" aria-hidden="true"></span><span class="brand-text">Mostrador<small>Gestión del local</small></span></div><button id="navToggle" type="button" aria-label="Plegar menú" aria-expanded="true" aria-controls="nav" data-action="toggleNav">‹</button></div><nav id="nav" aria-label="Secciones"></nav></aside><main><div class="top"><span id="today"></span><span id="savedStatus" role="status"></span><label>Perfil de demostración<select id="profile"><option value="admin">Administradora</option><option value="seller">Vendedor</option></select></label></div><p id="tabWarning" class="data-notice" role="status" hidden>Otra pestaña modificó los datos. Revisá esa pestaña antes de seguir cargando operaciones acá.</p><div id="content"></div></main></div><dialog id="modal" aria-labelledby="dialogTitle"></dialog>
@@ -1480,17 +1485,20 @@ function checkoutSale(data){
   if(summary.error)throw Error(summary.error);
   const {lines,subtotal,discount,amount}=structuredClone(summary);
   if(!Number.isSafeInteger(amount)||amount<0)throw Error("Revisá los importes de la venta.");
-  const id=uid(),date=now(),actor=saleActor();
-  const discounts=lines.flatMap((line,index)=>line.lineDiscount?[{line:index,product:line.name,...line.discount,amount:line.lineDiscount,date,actor}]:[]);
-  if(summary.ticketDiscountAmount)discounts.push({...ticketDiscount,amount:summary.ticketDiscountAmount,date,actor});
-  const units=new Map();
-  lines.forEach(line=>line.parts.forEach(part=>units.set(part.id,(units.get(part.id)||0)+part.qty*line.qty)));
-  units.forEach((qty,product)=>stockChange(product,-qty,"Venta",id));
-  const negative=[...units.keys()].map(getProduct).filter(p=>p.stock<0);
-  if(negative.length) ticketWarning="Stock negativo: "+negative.map(p=>p.name).join(", ")+".";
-  state.sales.push({id,date,session:state.session.id,subtotal,discount,amount,lines,discounts,actor,method:data.method});
-  if(data.method==="Efectivo") movement("local","Venta en efectivo",amount,id);
-  resetCart();save();ticket(id);
+  reviewOperation("Revisar venta",table([...saleColumns,"Descuento"],lines.map(line=>[...saleLineCells(line),money(line.lineDiscount||0)]))+
+    summaryMarkup({subtotal,discount,amount})+`<p>Medio de pago: ${esc(data.method)}. Se registrará la venta y se descontará el stock.</p>`,()=>{
+    const id=uid(),date=now(),actor=saleActor();
+    const discounts=lines.flatMap((line,index)=>line.lineDiscount?[{line:index,product:line.name,...line.discount,amount:line.lineDiscount,date,actor}]:[]);
+    if(summary.ticketDiscountAmount)discounts.push({...ticketDiscount,amount:summary.ticketDiscountAmount,date,actor});
+    const units=new Map();
+    lines.forEach(line=>line.parts.forEach(part=>units.set(part.id,(units.get(part.id)||0)+part.qty*line.qty)));
+    units.forEach((qty,product)=>stockChange(product,-qty,"Venta",id));
+    const negative=[...units.keys()].map(getProduct).filter(p=>p.stock<0);
+    if(negative.length) ticketWarning="Stock negativo: "+negative.map(p=>p.name).join(", ")+".";
+    state.sales.push({id,date,session:state.session.id,subtotal,discount,amount,lines,discounts,actor,method:data.method});
+    if(data.method==="Efectivo") movement("local","Venta en efectivo",amount,id);
+    resetCart();save();ticket(id);
+  });
 }
 
 // Purchases and supplier accounts
@@ -1669,6 +1677,27 @@ function dialog(title,html,handler){
   onSubmit=handler;
   if(!modal.open) modal.showModal();
 }
+function reviewOperation(title,html,commit){
+  if($("operationReview")?.open) return;
+  const review=document.createElement("dialog");
+  review.id="operationReview";
+  review.setAttribute("aria-label",title);
+  review.innerHTML=`<header><h2>${title}</h2></header>${html}
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button">Volver</button><button type="button" class="primary">Ejecutar operación</button></div>`;
+  const [back,confirm]=review.querySelectorAll("button");
+  review.addEventListener("close",()=>review.remove(),{once:true});
+  back.addEventListener("click",()=>review.close());
+  confirm.addEventListener("click",()=>{
+    if(confirm.disabled || !review.open) return;
+    confirm.disabled=true;
+    try { commit(); review.close(); }
+    catch(error){ review.querySelector(".error").textContent=error.message; confirm.disabled=false; }
+  });
+  document.body.append(review);
+  review.showModal();
+  back.focus();
+}
 function finish(){ $("modal").close(); save(); }
 function apply(handler,form){
   try{handler(Object.fromEntries(new FormData(form)),form);}
@@ -1678,11 +1707,14 @@ function openBox(){
   dialog("Abrir Caja Local",number("Cambio inicial","change",0,"0.01",0)+(admin()?`<p class="label">Disponible en Caja Central: ${money(central())}</p>`:"")+submit("Confirmar apertura"), data=>{
     if(state.session) throw Error("La Caja Local ya está abierta.");
     const change=cash(data.change);
+    if(!Number.isSafeInteger(change)||change<0)throw Error("Ingresá un cambio inicial válido.");
     if(change>central()) throw Error("La Caja Central no tiene saldo suficiente para entregar ese cambio.");
-    state.session={id:uid(),date:now(),change};
-    movement("central","Cambio entregado a Caja Local",-change,state.session.id);
-    movement("local","Cambio inicial recibido",change,state.session.id);
-    finish();
+    reviewOperation("Revisar apertura",`<p>Cambio inicial: <strong>${money(change)}</strong>.</p><p>Se trasladará de Caja Central a Caja Local.</p>`,()=>{
+      state.session={id:uid(),date:now(),change};
+      movement("central","Cambio entregado a Caja Local",-change,state.session.id);
+      movement("local","Cambio inicial recibido",change,state.session.id);
+      finish();
+    });
   });
 }
 function closeBox(){
@@ -1692,17 +1724,22 @@ function closeBox(){
     input("Motivo de la diferencia","reason","maxlength=160")+submit("Confirmar cierre"), data=>{
     if(!state.session) throw Error("La Caja Local ya está cerrada.");
     const expected=local(),counted=cash(data.counted),diff=counted-expected,reason=data.reason.trim();
+    if(!Number.isSafeInteger(counted)||counted<0)throw Error("Ingresá un efectivo contado válido.");
     if(diff && !reason) throw Error("Ingresá un motivo para el faltante o sobrante.");
     const session=state.session;
-    const amounts=Object.fromEntries(paymentMethods.map(method=>[method,total(state.sales.filter(s=>s.session===session.id && !s.void && s.method===method))]));
-    const date=now();
-    const digital=Object.fromEntries(Object.values(digitalMethods).map(method=>[method,digitalTotals(state.sales.filter(sale=>sale.session===session.id&&sale.method===method),date)]));
-    state.closes.push({id:session.id,date,change:session.change,expected,counted,diff,reason,amounts,digital});
-    movement("central","Traspaso esperado al cierre",expected,session.id);
-    if(diff) movement("central",`${diff<0?"Faltante":"Sobrante"} al cierre · ${reason}`,diff,session.id);
-    movement("local","Efectivo entregado a Caja Central",-counted,session.id);
-    if(diff) movement("local","Ajuste por conteo",diff,session.id);
-    state.session=null; resetCart(); finish();
+    reviewOperation("Revisar cierre",`<p>Esperado: ${money(expected)} · Contado: ${money(counted)}</p>
+      <p>Diferencia: ${signed(diff)} · Motivo: ${esc(reason||"Sin diferencia")}</p>
+      <p>El efectivo contado se trasladará a Caja Central.</p>`,()=>{
+      const amounts=Object.fromEntries(paymentMethods.map(method=>[method,total(state.sales.filter(s=>s.session===session.id && !s.void && s.method===method))]));
+      const date=now();
+      const digital=Object.fromEntries(Object.values(digitalMethods).map(method=>[method,digitalTotals(state.sales.filter(sale=>sale.session===session.id&&sale.method===method),date)]));
+      state.closes.push({id:session.id,date,change:session.change,expected,counted,diff,reason,amounts,digital});
+      movement("central","Traspaso esperado al cierre",expected,session.id);
+      if(diff) movement("central",`${diff<0?"Faltante":"Sobrante"} al cierre · ${reason}`,diff,session.id);
+      movement("local","Efectivo entregado a Caja Central",-counted,session.id);
+      if(diff) movement("local","Ajuste por conteo",diff,session.id);
+      state.session=null; resetCart(); finish();
+    });
   });
 }
 function movementForm(box,defaultSupplier="",defaultKind="expense"){
@@ -1816,14 +1853,64 @@ function updatePurchase(){
   const result=new DOMParser().parseFromString(balance(debt(form.elements.supplier.value)+amount),"text/html").body.textContent;
   $("purchaseSummary").textContent=`Entrada al depósito: ${items.map(item=>qtyText(item.units,item.measure)).join(" + ")}. Total: ${money(amount)}.`+(admin()?` Cuenta del proveedor: ${result}.`:"");
 }
+// Internal PDF documents. All PDF syntax is ASCII, including escaped text.
+function downloadReport(filename,lines){
+  const pageLines=[];
+  for(const line of lines){
+    const chunks=String(line).replace(/[–—]/g,"-").replace(/[’‘]/g,"'").match(/.{1,62}(?:\s|$)|.{1,62}/gu)||[""];
+    pageLines.push(...chunks.map(chunk=>chunk.trim()));
+  }
+  const objects=["<< /Type /Catalog /Pages 2 0 R >>","","<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"];
+  const pages=[];
+  for(let offset=0;offset<pageLines.length;offset+=43){
+    const id=objects.length+1;
+    pages.push(id);
+    const escapeText=value=>Array.from(value.replaceAll("€","EUR"),char=>{
+      const code=char.codePointAt(0);
+      return code<32||code>255?"?":"\\"+code.toString(8).padStart(3,"0");
+    }).join("");
+    const stream="BT /F1 10 Tf 14 TL 24 650 Td\n"+pageLines.slice(offset,offset+43).map(line=>`(${escapeText(line)}) Tj T*`).join("\n")+"\nET";
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 430 680] /Resources << /Font << /F1 3 0 R >> >> /Contents ${id+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  }
+  objects[1]=`<< /Type /Pages /Kids [${pages.map(id=>id+" 0 R").join(" ")}] /Count ${pages.length} >>`;
+  let pdf="%PDF-1.4\n";
+  const offsets=objects.map((body,index)=>{
+    const offset=pdf.length;
+    pdf+=`${index+1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n${offsets.map(offset=>String(offset).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF`;
+  const url=URL.createObjectURL(new Blob([pdf],{type:"application/pdf"}));
+  const link=document.createElement("a");
+  link.href=url; link.download=filename; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function ticketPdf(id){
+  const sale=state.sales.find(row=>row.id===id);
+  if(!sale)return;
+  const number=ticketNumber(sale);
+  downloadReport(`ticket-${number}.pdf`,[
+    "MOSTRADOR | COMPROBANTE INTERNO NO FISCAL",
+    `Ticket ${number} | ${stamp(sale.date)}`,
+    `Estado: ${sale.void?"ANULADA":"Confirmada"}`,
+    `Responsable: ${sale.actor?.label||"Sin registro"} | Pago: ${sale.method}`,
+    "",
+    ...sale.lines.flatMap(line=>[line.name,
+      `${line.pieces!=null?line.pieces+" piezas | ":""}${qtyText(line.qty,line.measure)} x ${money(line.unit)} = ${money(lineTotal(line))}`,
+      ...(line.lineDiscount?[`  Descuento por producto: ${money(line.lineDiscount)}`]:[]),
+      ...(line.chargedAmount!=null?[`  Importe cobrado: ${money(line.chargedAmount)}`]:[])]),
+    "",`Subtotal: ${money(sale.subtotal??sale.amount)}`,`Descuentos: ${money(sale.discount??0)}`,`Total: ${money(sale.amount)}`,
+    ...(sale.void?[`Motivo: ${sale.void.reason}`,`Devolución: ${sale.void.refund}`]:[])
+  ]);
+}
 function ticket(id){
   const sale=state.sales.find(s=>s.id===id);
   if(!sale)return;
   const msg=ticketWarning;ticketWarning="";
-  dialog("Ticket de venta",`<p class="sub">Ticket ${ticketNumber(sale)} · ${stamp(sale.date)} · ${sale.method} · ${sale.void?"Anulada":"Confirmada"}</p>`+
+  dialog("Ticket de venta",`<p class="label">Mostrador · Comprobante interno no fiscal</p><p class="label">Responsable: ${esc(sale.actor?.label||"Sin registro")}</p><p class="sub">Ticket ${ticketNumber(sale)} · ${stamp(sale.date)} · ${sale.method} · ${sale.void?"Anulada":"Confirmada"}</p>`+
    (msg?`<p class="error">${esc(msg)}</p>`:"")+
    (sale.discount?table([...saleColumns,"Cobrado por línea"],sale.lines.map(line=>[...saleLineCells(line),money(line.chargedAmount)])):table(saleColumns,sale.lines.map(saleLineCells)))+
-   summaryMarkup({subtotal:sale.subtotal??sale.amount,discount:sale.discount??0,amount:sale.amount})+(sale.void?
+   summaryMarkup({subtotal:sale.subtotal??sale.amount,discount:sale.discount??0,amount:sale.amount})+`<div class="actions">${button("Descargar PDF","ticketPdf",sale.id)}${button("Imprimir ticket","printTicket")}</div>`+(sale.void?
      `<p class="label">Anulada el ${stamp(sale.void.date)}${sale.void.by ? " · "+esc(sale.void.by) : ""}</p>
       <p>Motivo: ${esc(sale.void.reason)}</p><p class="label">Devolución: ${esc(sale.void.refund)}</p>
       ${sale.void.refundConfirmedAt?`<p class="label">Confirmación: ${stamp(sale.void.refundConfirmedAt)} · ${esc(sale.void.refundConfirmedBy?.label || sale.void.by)}</p>`:""}
@@ -1846,10 +1933,14 @@ function voidSale(id){
     if(sale.void)throw Error("La venta ya está anulada.");
     const reason=data.reason.trim();
     if(!reason) throw Error("Ingresá el motivo de la anulación.");
-    sale.lines.forEach(l=>l.parts.forEach(part=>stockChange(part.id,part.qty*l.qty,"Devolución por anulación",id)));
-    if(inCash) movement(admin()?(data.box||"local"):"local","Reversión de venta · "+reason,-sale.amount,id);
-    sale.void={date:now(),reason,by:admin()?"Administradora":"Vendedor",refund:data.refund||"Efectivo ajustado"};
-    finish();
+    const refund=inCash?boxName(admin()?(data.box||"local"):"local"):sale.method+" · "+data.refund;
+    reviewOperation("Revisar anulación",`<p>Ticket ${ticketNumber(sale)} · <strong>${money(sale.amount)}</strong></p>
+      <p>Motivo: ${esc(reason)} · Devolución: ${esc(refund)}</p><p>Los artículos volverán al stock.</p>`,()=>{
+      sale.lines.forEach(l=>l.parts.forEach(part=>stockChange(part.id,part.qty*l.qty,"Devolución por anulación",id)));
+      if(inCash) movement(admin()?(data.box||"local"):"local","Reversión de venta · "+reason,-sale.amount,id);
+      sale.void={date:now(),reason,by:admin()?"Administradora":"Vendedor",refund:data.refund||"Efectivo ajustado"};
+      finish();
+    });
   });
 }
 function confirmDigitalRefund(id){
@@ -1874,6 +1965,8 @@ function account(id){
 }
 // Action dispatch and delegated events
 const actions={
+  ticketPdf,
+  printTicket(){ window.print(); },
   pickSaleProduct(id){
     const form = $("addItem");
     if(!form || !getProduct(id)) return;
@@ -1997,7 +2090,7 @@ document.addEventListener("click",event=>{
   if(!admin()){
     if(action==="nav" && !["Inicio","Ventas","Cajas","Compras"].includes(id))return;
     if(action==="expense" && id!=="local")return;
-    if(!["nav","open","close","expense","sellerPay","purchase","purchaseRow","remove","ticket","void","dismiss","toggleNav","openHistory","lineDiscount","ticketDiscount","removeDiscount"].includes(action))return;
+    if(!["nav","open","close","expense","sellerPay","purchase","purchaseRow","remove","ticket","ticketPdf","printTicket","void","dismiss","toggleNav","openHistory","lineDiscount","ticketDiscount","removeDiscount"].includes(action))return;
   }
   actions[action]?.(id);
 });
