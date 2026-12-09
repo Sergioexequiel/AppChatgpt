@@ -1007,7 +1007,7 @@ const digitalMethods = {transfer:"Transferencia",qr:"QR"};
 const boxName = box => digitalMethods[box] || (box === "central" ? "Caja Central" : "Caja Local");
 const boxViews = ["local","central",...Object.keys(digitalMethods)];
 const packageName = presentation => presentation==="bulk"?"Bulto":"Caja";
-const pages = ["Inicio","Ventas","Cajas","Stock","Compras","Proveedores","Asistente"];
+const pages = ["Inicio","Ventas","Cajas","Stock","Compras","Proveedores","Asistente","Sueldos"];
 const paymentMethods = ["Efectivo", ...Object.values(digitalMethods)];
 // Shared interface components
 const input = (label,name,opts="required") => `<label>${label}<input name="${name}" ${opts}></label>`;
@@ -1052,6 +1052,7 @@ const navIcons = {
   Stock: "M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10",
   Compras: "M3 4h3l2 12h11l2-9H7 M10 20h.01 M18 20h.01",
   Proveedores: "M3 7h11v10H3z M14 10h4l3 4v3h-7 M7 17v2m11-2v2",
+  Sueldos: "M3 6h18v12H3z M8 12h.01m8 0h.01 M12 10v4",
   Marca: "M3 10l2-6h14l2 6 M3 10c0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0 M5 12v8h14v-8 M10 20v-5h4v5",
   Asistente: "M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"
 };
@@ -1066,7 +1067,7 @@ function render(){
   document.body.classList.toggle("admin-home",admin()&&page==="Inicio");
   document.body.classList.toggle("selling",page==="Ventas"&&Boolean(state.session));
   $("nav").innerHTML = pages.filter(name=>admin()||["Inicio","Ventas","Cajas","Compras"].includes(name)).map(name => `<button data-action="nav" data-id="${name}" aria-label="${name}" ${page===name?'aria-current="page"':""}><span class="nav-icon" aria-hidden="true">${icon(name)}</span><span class="nav-label">${name}</span></button>`).join("");
-  $("content").innerHTML = ({Inicio:home,Ventas:sales,Cajas:boxes,Stock:stock,Compras:purchases,Proveedores:suppliers,Asistente:assistant})[page]();
+  $("content").innerHTML = ({Inicio:home,Ventas:sales,Cajas:boxes,Stock:stock,Compras:purchases,Proveedores:suppliers,Asistente:assistant,Sueldos:salary})[page]();
   updateSaleItem();
   updateCart();
 }
@@ -1744,13 +1745,13 @@ function apply(handler,form){
   catch(error){form.querySelector(".error").textContent=error.message;}
 }
 function openBox(){
-  dialog("Abrir Caja Local",number("Cambio inicial","change",0,"0.01",0)+(admin()?`<p class="label">Disponible en Caja Central: ${money(central())}</p>`:"")+submit("Confirmar apertura"), data=>{
+  dialog("Abrir Caja Local",number("Cambio inicial","change",0,"0.01",0)+((state.employees||[]).length?`<label>Empleado simulado del turno<select name="employee">${option("","Sin asignar")}${employeeOptions()}</select></label>`:"")+(admin()?`<p class="label">Disponible en Caja Central: ${money(central())}</p>`:"")+submit("Confirmar apertura"), data=>{
     if(state.session) throw Error("La Caja Local ya está abierta.");
     const change=cash(data.change);
     if(!Number.isSafeInteger(change)||change<0)throw Error("Ingresá un cambio inicial válido.");
     if(change>central()) throw Error("La Caja Central no tiene saldo suficiente para entregar ese cambio.");
     reviewOperation("Revisar apertura",`<p>Cambio inicial: <strong>${money(change)}</strong>.</p><p>Se trasladará de Caja Central a Caja Local.</p>`,()=>{
-      state.session={id:uid(),date:now(),change};
+      state.session={id:uid(),date:now(),change,employeeId:employeeFor(data.employee)?.id||null};
       movement("central","Cambio entregado a Caja Local",-change,state.session.id);
       movement("local","Cambio inicial recibido",change,state.session.id);
       finish();
@@ -1773,7 +1774,7 @@ function closeBox(){
       const amounts=Object.fromEntries(paymentMethods.map(method=>[method,total(state.sales.filter(s=>s.session===session.id && !s.void && s.method===method))]));
       const date=now();
       const digital=Object.fromEntries(Object.values(digitalMethods).map(method=>[method,digitalTotals(state.sales.filter(sale=>sale.session===session.id&&sale.method===method),date)]));
-      state.closes.push({id:session.id,date,change:session.change,expected,counted,diff,reason,amounts,digital});
+      state.closes.push({id:session.id,employeeId:session.employeeId||null,date,change:session.change,expected,counted,diff,reason,amounts,digital});
       movement("central","Traspaso esperado al cierre",expected,session.id);
       if(diff) movement("central",`${diff<0?"Faltante":"Sobrante"} al cierre · ${reason}`,diff,session.id);
       movement("local","Efectivo entregado a Caja Central",-counted,session.id);
@@ -2092,8 +2093,98 @@ function accountPdf(id){
       `Caja: ${row.box?boxName(row.box):"Sin caja"} | Ref.: ${row.reference}`,
       `Saldo: ${accountBalanceText(row.running)}`,""])]);
 }
+// Simulated payroll and shift incidents
+let salaryFilters={preset:"week",from:"",to:"",employee:""};
+const salaryConcepts={advance:"Adelanto",payment:"Pago de sueldo",note:"Observación administrativa"};
+const salaryPeriods={weekly:"Semanal",fortnight:"Quincenal",monthly:"Mensual"};
+const employeeFor=id=>(state.employees||[]).find(employee=>employee.id===id);
+function employeeOptions(selected){
+  return (state.employees||[]).map(employee=>option(employee.id,employee.name,employee.id===selected)).join("");
+}
+function salary(){
+  return heading("Sueldos","Empleados y registros de demostración",button("Registrar empleado","employeeEdit","",true))+
+    card("Empleados",table(["Empleado","Sueldo","Periodicidad",""],(state.employees||[]).map(employee=>[
+      esc(employee.name),money(employee.salary),salaryPeriods[employee.period],
+      button("Editar empleado","employeeEdit",employee.id)+button("Registrar concepto","salaryRecord",employee.id)
+    ]),"Registrá un empleado simulado para empezar."))+
+    card("Historial e incidencias",`<div id="salaryFilters" class="toolbar">${periodFields(salaryFilters)}
+      ${select("Empleado","employee",option("","Todos los empleados",!salaryFilters.employee)+employeeOptions(salaryFilters.employee))}</div>
+      <div class="report-data" id="salaryRows">${salaryRows()}</div>`);
+}
+function salaryRows(){
+  const bounds=periodBounds(salaryFilters.preset,salaryFilters.from,salaryFilters.to);
+  const matches=row=>inPeriod(row.date,bounds)&&(!salaryFilters.employee||row.employeeId===salaryFilters.employee);
+  const records=(state.salaryRecords||[]).filter(matches).slice().reverse();
+  const closes=state.closes.filter(matches).slice().reverse();
+  const short=closes.filter(row=>row.diff<0).length;
+  const over=closes.filter(row=>row.diff>0).length;
+  const weekly=state.closes.filter(row=>row.diff<0&&inPeriod(row.date,periodBounds("week"))&&
+    (!salaryFilters.employee||row.employeeId===salaryFilters.employee));
+  return `<p class="notice label">Semana actual: <strong>${weekly.length} faltantes</strong> · ${money(-weekly.reduce((sum,row)=>sum+row.diff,0))} para revisión.</p>
+    <h3>Conceptos salariales registrados</h3>`+table(["Fecha","Empleado","Concepto","Importe","Observación","Registrado por"],records.map(row=>[
+      stamp(row.date),esc(employeeFor(row.employeeId)?.name),salaryConcepts[row.kind],row.kind==="note"?"—":money(row.amount),esc(row.note),esc(row.actor.label)
+    ]), "No hay registros salariales para este período.")+
+    `<h3>Cierres vinculados</h3><p class="label">${closes.length-short-over} correctos · ${short} faltantes · ${over} sobrantes · Diferencia neta: ${signed(closes.reduce((sum,row)=>sum+row.diff,0))}</p>`+
+    table(["Fecha","Empleado simulado","Diferencia","Motivo","Incidencia"],closes.map(row=>[
+      stamp(row.date),esc(employeeFor(row.employeeId)?.name||"Sin vínculo"),signed(row.diff),esc(row.reason||"—"),
+      row.diff<0?button("Revisar faltante","salaryIncident",row.id):"—"
+    ]),"No hay cierres para este período.");
+}
+function updateSalaryFilters(field){
+  salaryFilters[field.name]=field.value;
+  if(["from","to"].includes(field.name)){
+    salaryFilters.preset="custom";
+    $("salaryFilters").querySelector('[name="preset"]').value="custom";
+  }
+  $("salaryRows").innerHTML=salaryRows();
+}
+function employeeForm(id){
+  if(!admin())return;
+  const employee=employeeFor(id);
+  dialog(employee?"Editar empleado":"Registrar empleado",input("Nombre del empleado simulado","name",`required maxlength="80" value="${esc(employee?.name)}"`)+
+    number("Sueldo acordado","salary",0,"0.01",employee?employee.salary/100:"")+
+    select("Periodicidad","period",Object.entries(salaryPeriods).map(([key,label])=>option(key,label,employee?.period===key)).join(""))+
+    submit("Guardar empleado"),data=>{
+      const name=data.name.trim(), salary=cash(data.salary);
+      if(!name||!Number.isSafeInteger(salary)||salary<0||!Object.hasOwn(salaryPeriods,data.period))throw Error("Revisá los datos del empleado.");
+      if((state.employees||[]).some(row=>row.id!==id&&searchText(row.name)===searchText(name)))throw Error("Ya existe un empleado con ese nombre.");
+      const values={name,salary,period:data.period};
+      if(employee)Object.assign(employee,values);
+      else (state.employees??=[]).push({id:uid(),...values});
+      finish();
+    });
+}
+function salaryRecord(id){
+  if(!admin()||!employeeFor(id))return;
+  dialog("Registrar concepto salarial",select("Concepto","kind",Object.entries(salaryConcepts).map(([key,label])=>option(key,label)).join(""))+
+    input("Importe","amount",'type="number" min="0.01" step="0.01"')+
+    input("Observación","note","maxlength=180")+submit("Guardar concepto"),data=>{
+      if(!Object.hasOwn(salaryConcepts,data.kind))throw Error("Seleccioná un concepto válido.");
+      const note=data.note.trim(),amount=data.kind==="note"?0:cash(data.amount);
+      if(data.kind==="note"?!note:!Number.isSafeInteger(amount)||amount<=0)throw Error("Ingresá el importe o la observación correspondiente.");
+      (state.salaryRecords??=[]).push({id:uid(),employeeId:id,date:now(),kind:data.kind,amount,note,actor:saleActor()});
+      finish();
+    });
+}
+function salaryIncident(id){
+  if(!admin())return;
+  const close=state.closes.find(row=>row.id===id&&row.diff<0);
+  if(!close)return;
+  dialog("Incidencia de cierre",`<p>${stamp(close.date)} · Faltante: ${money(-close.diff)}</p>
+    <p class="label">Vínculo de turno: ${esc(employeeFor(close.employeeId)?.name||"Sin vínculo")}. Registro para revisión administrativa.</p>`+
+    input("Observación administrativa","note",'required maxlength="180"')+
+    table(["Fecha","Observación","Responsable"],(close.incidentNotes||[]).map(row=>[stamp(row.date),esc(row.note),esc(row.actor.label)]),"Sin observaciones.")+
+    submit("Guardar observación"),data=>{
+      const note=data.note.trim();
+      if(!note)throw Error("Ingresá una observación.");
+      (close.incidentNotes??=[]).push({note,date:now(),actor:saleActor()});
+      finish();
+    });
+}
+
 // Action dispatch and delegated events
 const actions={
+  employeeEdit:employeeForm, salaryRecord, salaryIncident,
   accountPdf,
   backSuppliers(){accountId="";render();},
   brands:brandsDialog, brandEdit:brandForm,
@@ -2235,6 +2326,7 @@ function updateReportFilters(field){
     }
     $("accountRows").innerHTML=accountRows();
   }
+  if(field.closest("#salaryFilters"))updateSalaryFilters(field);
 }
 document.addEventListener("input",event=>{
   updateReportFilters(event.target);

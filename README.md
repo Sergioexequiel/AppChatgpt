@@ -11,6 +11,10 @@ Abrí `index.html` en el navegador de una computadora. Para probar desde el celu
 5. Cerrá la Caja Local con el efectivo contado. Como administradora, revisá por separado las cajas, las ventas digitales, el historial de descuentos, el stock, los combos y las cuentas de proveedores.
 6. En **Asistente**, probá «Cargá FERNET BRANCA X 1L» y seguí las preguntas hasta revisar y confirmar el borrador.
 
+Las aperturas, los cierres, las ventas y las anulaciones muestran una revisión antes de guardar. Desde un ticket podés descargar el comprobante interno en PDF o imprimirlo. En **Proveedores**, abrí una cuenta para filtrar sus movimientos y exportarla.
+
+Para probar un cierre vinculado, registrá primero un empleado simulado en **Sueldos** y elegilo al abrir Caja Local. Si hay un faltante, revisá la incidencia desde Sueldos. Los sueldos y adelantos son registros administrativos de la demo.
+
 El catálogo inicial contiene productos ficticios de las categorías Bebidas, Pastas, Lácteos, Golosinas, Panadería y Fiambres. El historial se genera durante la prueba. Para empezar con los datos iniciales, abrí la demo en un perfil nuevo del navegador o en una ventana privada que permita el almacenamiento local.
 
 ## Alcance de la demo
@@ -21,4 +25,4 @@ Para una futura versión comercial, la dirección prevista es mantener un único
 
 ## Regresión
 
-Ejecutá `node tests/regresion.cjs` con Playwright y Chromium disponibles.
+Ejecutá `node tests/regresion.cjs` con Playwright, Chromium y `pdftotext` disponibles. Se usa `pdftotext` para comprobar que los PDF descargados tienen contenido legible.

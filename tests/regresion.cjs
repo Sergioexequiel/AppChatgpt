@@ -366,6 +366,159 @@ async function digitalRefund({ page, dialog, click, field, open, add, checkout, 
   assert.equal(await page.getByRole("button",{name:"Confirmar devolución",exact:true}).count(),0);
 }
 
+async function operationsAndDocuments({ page, dialog, button, click, field, read, add, review, execute }) {
+  const shot = async name => {
+    if (process.env.MOSTRADOR_CAPTURAS) {
+      if(name!=="compra-peso"&&name!=="revision-venta")await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:join(process.env.MOSTRADOR_CAPTURAS,`${name}-${page.viewportSize().width}.png`)});
+    }
+  };
+  async function checkDocument(name, filename, expected) {
+    const download = page.waitForEvent("download");
+    await click(name);
+    const result = await download;
+    assert.match(result.suggestedFilename(), filename);
+    if(process.env.MOSTRADOR_CAPTURAS){
+      await result.saveAs(join(process.env.MOSTRADOR_CAPTURAS,`${result.suggestedFilename().replace(".pdf","")}-${page.viewportSize().width}.pdf`));
+    }
+    const path = await result.path();
+    assert.ok(readFileSync(path).subarray(0,8).equals(Buffer.from("%PDF-1.4")));
+    const parsed = require("node:child_process").execFileSync("pdftotext",[path,"-"],{encoding:"utf8"});
+    assert.match(parsed,expected);
+  }
+  await click("Sueldos");
+  await click("Registrar empleado");
+  await field("name").fill("Sol de prueba");
+  await field("salary").fill("250000");
+  await click("Guardar empleado",dialog);
+  let state = await read();
+  const employee = state.employees[0];
+  await click("Registrar concepto");
+  await field("amount").fill("5000");
+  await click("Guardar concepto",dialog);
+  await click("Registrar concepto");
+  await field("kind").selectOption("payment");
+  await field("amount").fill("245000");
+  await click("Guardar concepto",dialog);
+
+  await page.locator("#profile").selectOption("seller");
+  assert.equal(await button("Sueldos").count(),0);
+  await click("Abrir caja");
+  await field("change").fill("100");
+  await field("employee").selectOption(employee.id);
+  await button("Confirmar apertura",dialog).click();
+  assert.equal((await read()).session,null);
+  await click("Volver",review);
+  assert.equal(await field("change").inputValue(),"100");
+  assert.equal(await field("employee").inputValue(),employee.id);
+  await button("Confirmar apertura",dialog).click();
+  await execute();
+
+  await click("Ventas");
+  await add({id:"p1"});
+  await button("Confirmar venta").click();
+  await shot("revision-venta");
+  assert.equal((await read()).sales.length,0);
+  await click("Volver",review);
+  await page.locator("#cartRows").getByText("Gaseosa cola Florero 3 L",{exact:true}).waitFor();
+  await button("Confirmar venta").click();
+  await execute();
+  await checkDocument("Descargar PDF",/^ticket-.*\.pdf$/, /COMPROBANTE INTERNO NO FISCAL[\s\S]*Gaseosa cola/);
+  await click("Cerrar",dialog);
+  await click("Anular");
+  await field("reason").fill("Prueba de devolución");
+  await button("Confirmar anulación",dialog).click();
+  assert.equal((await read()).sales[0].void,undefined);
+  await click("Volver",review);
+  assert.equal(await field("reason").inputValue(),"Prueba de devolución");
+  await button("Confirmar anulación",dialog).click();
+  await execute();
+  await page.getByRole("row").filter({hasText:"Anulada"}).getByRole("button",{name:"Ticket"}).click();
+  await checkDocument("Descargar PDF",/^ticket-.*\.pdf$/, /ANULADA/);
+  await click("Cerrar",dialog);
+
+  await click("Compras");
+  await click("Cargar compra");
+  await field("product").selectOption("p4");
+  await field("qty").fill("4");
+  await field("actual").fill("16,850");
+  await field("invoiceTotal").fill("110000");
+  await field("ref").fill("REM-423");
+  await shot("compra-peso");
+  await click("Confirmar compra",dialog);
+  state=await read();
+  assert.equal(product(state,"p4").stock,24.85);
+  assert.equal(state.purchases[0].items[0].qty,4);
+  assert.equal(state.purchases[0].items[0].units,16.85);
+  await click("Cajas");
+  await click("Cerrar caja");
+  await field("counted").fill("80");
+  await field("reason").fill("Conteo de prueba");
+  await button("Confirmar cierre",dialog).click();
+  assert.equal((await read()).closes.length,0);
+  await click("Volver",review);
+  assert.equal(await field("counted").inputValue(),"80");
+  await button("Confirmar cierre",dialog).click();
+  await execute();
+
+  await page.locator("#profile").selectOption("admin");
+  await click("Sueldos");
+  await click("Revisar faltante");
+  await field("note").fill("Revisión sin descuento salarial");
+  await click("Guardar observación",dialog);
+  await shot("sueldos");
+  state=await read();
+  assert.equal(state.closes[0].employeeId,employee.id);
+  assert.equal(state.closes[0].diff,-2000);
+  assert.equal(state.closes[0].incidentNotes.length,1);
+  assert.equal(state.salaryRecords.length,2);
+
+  await click("Proveedores");
+  await click("Ver cuenta",page.getByRole("row").filter({hasText:"Distribuidora del Sur"}));
+  await click("Registrar pago");
+  await field("amount").fill("1000");
+  await field("note").fill("PAGO-423");
+  await click("Guardar movimiento",dialog);
+  assert.match(await page.locator("#accountRows").innerText(),/109\.000,00/);
+  await field("kind",page.locator("#accountFilters")).selectOption("Pago");
+  await field("query",page.locator("#accountFilters")).fill("PAGO-423");
+  assert.match(await page.locator("#accountRows").innerText(),/109\.000,00/);
+  assert.doesNotMatch(await page.locator("#accountRows").innerText(),/REM-423/);
+  await checkDocument("Descargar estado de cuenta PDF",/^estado-de-cuenta\.pdf$/, /PAGO-423/);
+  await shot("estado-cuenta");
+  await field("from",page.locator("#accountFilters")).fill("2099-01-01");
+  assert.match(await page.locator("#accountRows").innerText(),/Saldo inicial del período:.*109\.000,00/);
+  assert.doesNotMatch(await page.locator("#accountRows").innerText(),/PAGO-423/);
+
+  await click("Stock");
+  await click("Marcas");
+  await click("Nueva marca",dialog);
+  await field("name").fill("Lácteos de prueba");
+  await click("Guardar marca",dialog);
+  const brand=(await read()).brands[0];
+  await click("Editar",page.locator("#stockRows").getByRole("row").filter({hasText:"Queso cremoso"}));
+  await field("brandId").selectOption(brand.id);
+  await click("Guardar producto",dialog);
+  await page.locator("#stockCategory").selectOption("lacteos");
+  await page.locator("#stockBrand").selectOption(brand.id);
+  await page.locator("#stockSearch").fill("lacteos de prueba");
+  assert.match(await page.locator("#stockRows").innerText(),/Queso cremoso/);
+  await shot("stock-marcas");
+  await click("Marcas");
+  await click("Nueva marca",dialog);
+  await field("name").fill("LACTEOS DE PRUEBA");
+  await click("Guardar marca",dialog);
+  await dialog.getByText("Ya existe una marca con ese nombre.").waitFor();
+  await click("Cerrar",dialog);
+  await click("Marcas");
+  await click("Editar marca",dialog);
+  await field("active").selectOption("no");
+  await click("Guardar marca",dialog);
+  state=await read();
+  assert.equal(state.brands[0].active,false);
+  assert.equal(product(state,"p4").brandId,brand.id);
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}/`;
@@ -382,6 +535,7 @@ async function digitalRefund({ page, dialog, click, field, open, add, checkout, 
         ["asistente local, confirmaciones y categorías", assistant],
         ["edición, escaneo, descuentos y cobro único", editableDiscounts],
         ["devolución digital posterior y cierre con sobrante", digitalRefund],
+        ["revisión, PDFs, marcas, compras por medida, proveedores y sueldos", operationsAndDocuments],
       ]) await verify(browser, origin, viewport, `${device} · ${name}`, scenario);
     }
   } finally {
